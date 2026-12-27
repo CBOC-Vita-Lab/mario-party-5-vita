@@ -1,0 +1,17 @@
+# Staff roll (jumped to: MP5_TEST_OVL=staffdll), played to its end.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+wait_ovl staff timeout 2400
+wait 900
+shot staff_a
+wait 1800
+shot staff_b
+wait 1800
+shot staff_c
+mash_until mdsel A,START every 120 timeout 24000
+log STAFF DONE
+quit

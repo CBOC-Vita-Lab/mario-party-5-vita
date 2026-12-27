@@ -1,0 +1,49 @@
+# WS1: menu tour for 16:9 screenshots: boot logos, title, file select pages, mode select, story/mini/options entries.  Run with ws1 run.sh (MP5_HOST_PRESENT=1).
+log boot logos
+wait 20
+shot w01_logo_a
+wait 100
+shot w02_logo_b
+wait 150
+shot w03_logo_c
+wait 100
+shot w04_logo_d
+wait 300
+shot w05_title_a
+mash_until fileseldll START+A every 40 timeout 3000
+wait 300
+shot w06_fileselect
+press A
+wait 100
+shot w07_file_page2
+press A
+wait 100
+shot w08_file_page3
+press A
+wait 100
+shot w09_file_page4
+press A
+wait 100
+shot w10_file_page5
+press A
+wait 100
+shot w11_file_page6
+mash_until mdseldll A every 40 timeout 2500
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+shot w12_modeselect
+stick 80 0 6
+wait 90
+shot w13_mode_next
+mash_until mdminidll A every 40 timeout 1500
+wait 200
+shot w14_minigame_menu
+press A
+wait 100
+shot w15_minigame_menu2
+quit

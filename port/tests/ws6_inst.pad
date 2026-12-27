@@ -1,0 +1,16 @@
+# ws6: instruction screen only: page 1, 2, 3, then quit
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl inst timeout 3000
+wait 100
+shot b0_inst
+press R
+wait 40
+shot b0_p2
+press R
+wait 40
+shot b0_p3
+wait 30
+quit

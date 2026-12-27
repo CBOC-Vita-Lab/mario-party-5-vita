@@ -1,0 +1,18 @@
+# WS3: staff roll via the MP5_TEST_OVL=staffdll hook (port/runtime/state_probe.c).  Run with MP5_HOST_PRESENT=1.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl staffdll timeout 3000
+wait 200
+shot t01_staff_a
+wait 400
+shot t02_staff_b
+wait 600
+shot t03_staff_c
+wait 900
+shot t04_staff_d
+wait 1500
+shot t05_staff_e
+quit

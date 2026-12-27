@@ -1,0 +1,31 @@
+# modes1: Super Duel Mode (sdroomdll: garage / machine build / battle sd00dll).  Wheel: stick RIGHT x2 from Party.  Run with MP5_TEST_UNLOCK=2.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+log select Super Duel
+stick 80 0 6
+wait 90
+stick 80 0 6
+wait 90
+mash_until sdroomdll A every 40 timeout 1500
+wait 600
+shot d01_sdroom
+mash A,A,A,B,DOWN,UP every 30 jitter 11 for 6000
+shot d02
+mash A,A,A,B,DOWN,UP,LEFT,RIGHT every 30 jitter 11 rand 1 for 6000
+shot d03
+mash_until sd00dll A,A,B,DOWN,UP every 30 jitter 11 rand 1 timeout 30000
+log sd battle?
+shot d04
+mash A,A,B every 30 jitter 11 rand 1 for 8000
+shot d05
+quit

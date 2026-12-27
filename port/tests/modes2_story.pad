@@ -1,0 +1,33 @@
+# modes2: Story mode to the first board (w05sdll) and its first minigame; run with MP5_TEST_TURNS=2
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+log select Story
+stick 80 0 6
+wait 90
+mash_until mdstorydll A every 40 timeout 1500
+wait 300
+shot s01_story_menu
+mash_until storymodedll A every 30 jitter 11 timeout 6000
+log reached storymodedll
+shot s02_storymode
+mash_until w05sdll A,A,A,B,START every 30 jitter 11 rand 1 timeout 20000
+log reached w05sdll
+wait 300
+shot s03_board
+mash A,A,B,START every 30 jitter 11 rand 1 for 15000
+shot s04_board_late
+mash A,A,B,START every 30 jitter 11 rand 1 for 15000
+shot s05_board_late2
+mash A,A,B,START every 30 jitter 11 rand 1 for 30000
+shot s06_end
+quit

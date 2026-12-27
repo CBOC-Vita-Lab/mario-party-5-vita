@@ -1,0 +1,29 @@
+Vendored for the MP5 net layer (task M0-6, 19 Dec 2026) from Melee HD platforms/vita-hd/net, byte for byte (cp -r), nothing edited:
+  hdnet.h, hdnet_hub.h        headers only: the types the transports use (HdnetAddr, HdnetTransportKind, HdnetCallbacks, link modes).
+                              The Melee engine itself (hdnet_core.cpp) is NOT vendored: it is forked as port/net/mp5net_core.cpp.
+  hdnet_tx.h                  the HdTx transport interface
+  hdnet_tx_udp.cpp            UDP transport + link simulator (HDNET_SIM="delay=..,jitter=..,loss=..,dup=..,reorder=..,seed=..")
+  hdnet_auth.cpp              X25519 + XChaCha20-Poly1305 datagram wrapper (monocypher)
+  hdnet_tx_vlink.cpp          VLink transport; needs hdnet_hub.cpp's hdnet_hub_mode()/NpNet glue (the MP5 hub adapter, task M2-1). Not built by the loopback tests.
+  hdnet_port_log.cpp          routes the vendored stack's port_log_summary to pc_log_line
+  vlink/**                    Galaxy's stack as vendored into Melee HD (see vlink/PROVENANCE.txt)
+Identity (task M2-1, 19 Dec 2026): the mechanical rename listed in port/net/mp5net_ids.h is APPLIED to this copy; tests/identity_check.sh verifies it:
+  UDP / VLink port 41200 -> 24505 (hdnet.h HDNET_PORT, np_net.h kDefaultPort, vlink_udp.cpp defaults, vlink_vita.cpp survey list; the Vita Wi-Fi socket's own 24100.. ladder is Galaxy's and unchanged)
+  frame magic MLHK/MLHF -> MP5K/MP5F (vlink.cpp), VLink proto fingerprint 0x4d4c4844 -> 0x4d503544 (hdnet_tx_vlink.cpp), ad hoc id/group -> MP5VT0001/MP5VITA1 (vlink_vita_radio.cpp),
+  User-Agent MeleeVita -> MP5Vita (np_https.cpp, np_http_plain.cpp, np_upnp.cpp), X-Msc-Game: melee -> mp5 (np_signal_http.cpp). Env names (MLH_LINK_PORT, MLH_NET_*) are kept.
+One additive change: hdnet_tx_udp.cpp broadcast() also sends the beacon to the unicast targets of env MP5NET_BCAST="ip:port,..." (tests: several processes on one machine).
+hdnet_hub_mode() / NpMenuLinkMode() that hdnet_tx_vlink.cpp and np_glue.cpp ask for are provided by port/net/mp5net_hub.cpp when built with -DMP5HUB_VLINK.
+
+M3-5 (19 Dec 2026, online hub): one additive change in the vendored online transport, for lobbies that stay open until the party begins:
+  vlink/online/np_online.{h,cpp}, np_online_api.h, vlink/vlink_online.cpp   OnlineConfig::autoStarted (default true = Melee's behaviour: the transport tells the service
+                          `started` as soon as every member is linked); NpNetSetAutoStarted(0) / env MLH_NET_AUTO_STARTED=0 turns it off, the hub (mp5hub_begin) then
+                          calls Signal::Started itself. Without it a room became `started` (closed to new members) the moment two consoles were linked.
+
+Security pass (23 Dec 2026), changes that are Mario Party 5's own (Melee, Galaxy and Strikers do not talk to this version):
+  hdnet_auth.cpp          handshake version 2: nonces of both sides in the session key, Argon2id for the passcode, peer_id() / admit_new() (hdnet_tx.h)
+  vlink/vlink.{h,cpp}     Backend::vip_of: the source address in a frame must be the sender's; vlink_online.cpp (the room's), vlink_vita.cpp (Wi-Fi: the IP address
+                          it came from, ad hoc: from the MAC address)
+  vlink/online/np_signal.h, np_signal_http.cpp, np_signal_fake.cpp, np_online.cpp   a key per pair of members ("pair" in the room view), no room key
+  vlink/online/np_peer.cpp   the list of left hellos never forgets one: when it is full this side takes a new hello
+  np_net.cpp, vlink.cpp, vlink_vita.cpp, vlink_vita_radio.cpp   no addresses in the console's log
+Tests: tests/sec_unit.sh, tests/window_codes_test.sh.

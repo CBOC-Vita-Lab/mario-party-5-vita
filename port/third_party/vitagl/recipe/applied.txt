@@ -1,0 +1,50 @@
+0001-strikers-patches.patch
+0002-galaxy-shader-cache-names-stay-llx.patch
+0003-allocation-recovery-waits-for-the-collector-instea.patch
+0004-title-id-buffer-pass-its-real-size-terminate-it-fa.patch
+0005-shader-cache-and-shader-program-robustness.patch
+0006-shader-compile-hand-vitashark-the-source-length.patch
+0007-shader-compile-the-compiler-s-size-argument-is-str.patch
+0008-no-present-submit.patch
+0009-scene-begin-fails-closed.patch
+0010-depth-stencil-creation-checked.patch
+0011-gxm-state-cache.patch
+0012-low-precision-fragment-only.patch
+0013-vgx-direct-draw.patch
+0014-vgx-draw-caches.patch
+0015-vgx-uniform-shadow.patch
+0016-vgx-texture-reserve.patch
+0017-viewport-exact-halves.patch
+0018-mask-keep.patch
+0019-color-load-from.patch
+0020-async-shader-compile.patch
+0021-color-load-skip.patch (fuzz)
+0022-mask-keep-display.patch
+0023-vp23-f16-uniform-fast.patch
+0024-vp23-depth-stencil-leak-fbb190f.patch
+0025-vp24-native-color-program.patch
+0026-vp24-rt-lastframe-on-draw.patch
+0027-vgx-direct-packed.patch
+0028-vp26-surface-retry-valid-region-skip-color.patch
+0029-vp27-display-mode.patch (fuzz)
+0030-vp28-direct-display.patch
+0031-vp29-slow24-stats.patch
+0033-vp31-vertex-program-mru-compare-6647b18.patch
+0034-vp31-uniform-copy-53cc00f.patch
+0035-vp31-glfinish-no-open-scene.patch
+0036-vp32-spill-counter-and-strict-texture-vram.patch
+0037-vp33-tex-alpha-one.patch
+0038-gt3-reserve-uniform-buffer-checked.patch
+0039-gt3-texsubimage-mip-stride.patch
+0040-vp34-framebuffer-detach-keep.patch (fuzz)
+0041-vp34-write-copy-and-tex-dma.patch
+0042-vp34-intensity-fast-store.patch
+0043-vp34-render-target-pool.patch (fuzz)
+0044-vp34-aniso-scope-tiled-targets.patch
+0045-vp35-304-safety-stream-texsub.patch
+0046-vp36-upstream-nov2026-fixes.patch
+0047-vp36-wave7-fp16-compmips-depth-stream-unihist.patch (fuzz)
+0048-vp36-per-shader-fp32-marker.patch
+0050-vp38-lazy-shark-alloc-mips.patch (fuzz)
+0051-vp39-strikers-hardening.patch
+0052-vp40-unihist-neon-compare.patch

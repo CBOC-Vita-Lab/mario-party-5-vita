@@ -1,0 +1,40 @@
+# modes1: Mini-Game mode, sub-mode 5 = Tournament/circuit (mgtourdll).  Genres 1-5 are locked on a fresh save: run with MP5_TEST_UNLOCK=1.
+# Mode wheel (MdSelDll): Omake, Options, Mini-Game, Party, Story, Super Duel; the mini menu cycles genres with stick RIGHT.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+log select Mini-Game
+stick -80 0 6
+wait 90
+mash_until mdminidll A every 40 timeout 1500
+wait 1500
+log genre 5
+stick 80 0 6
+wait 90
+stick 80 0 6
+wait 90
+stick 80 0 6
+wait 90
+stick 80 0 6
+wait 90
+stick 80 0 6
+wait 90
+shot g5_genre
+mash_until mgtourdll A every 30 jitter 11 timeout 9000
+log reached mgtourdll
+wait 300
+shot g5_in
+mash A every 25 for 5000
+shot g5_play
+mash A every 25 for 3000
+shot g5_play2
+quit

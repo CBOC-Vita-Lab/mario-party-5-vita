@@ -1,0 +1,15 @@
+# WS3: the title's 3D movie plane with Settings > Movies = Fit (MP5_CONFIG with movie_mode = fit) and the boot movies; MP5_HOST_PRESENT=1.
+log boot
+wait 60
+shot b0
+wait 400
+shot b1
+wait 400
+shot b2
+wait 400
+shot t1
+wait 300
+shot t2
+wait 300
+shot t3
+quit

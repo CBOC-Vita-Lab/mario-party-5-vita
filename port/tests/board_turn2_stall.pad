@@ -1,0 +1,53 @@
+# Party Mode, 1 human (pad 0) + 3 CPU, Toy Dream (w01Dll), default settings.
+# Full playthrough (port/tests/playthrough.sh): boot -> file select -> mode select -> party menus -> board turns -> minigame -> results.
+# Run with MP5_TEST_TURNS=2 (host test hook, runtime/state_probe.c) to end the party after 2 turns. "shot NAME" = PNG (gl back end only; ignored otherwise).
+log boot: skip logos, title
+wait 150
+shot s01_logo
+wait 400
+shot s02_title
+mash_until fileseldll START+A every 40 timeout 3000
+log file select
+wait 200
+shot s03_fileselect
+mash_until mdseldll A every 40 timeout 2000
+log mode select: Party Mode is the first entry
+wait 100
+shot s04_modeselect
+mash_until mdpartydll A every 40 timeout 2000
+log party mode menus: mash A through player/char/map/turn/pack settings
+wait 200
+shot s05_partysetup
+mash_until w01Dll A every 30 timeout 6000
+log board
+wait 400
+shot s06_board_intro
+mash A,A,A,START every 25 for 1500
+shot s07_board_turn
+mash_until instDll A every 25 timeout 30000
+log minigame instructions (only START starts it; A does nothing there)
+wait 40
+shot s08_mg_instructions
+mash_until m5 START+A every 25 timeout 3000
+log minigame running
+wait 300
+shot s09_mg_play
+mash A every 25 for 900
+shot s10_mg_play2
+mash A every 25 for 900
+shot s11_mg_late
+log mash on to the next screen (minigame result / back to board)
+wait_leave m5 timeout 12000
+wait 200
+shot s12_after_mg
+mash A every 40 for 700
+log turn 2: B,B,A, picture every 1500 frames
+mash A,A,A,B every 30 for 1500
+shot z01
+mash A,A,A,B every 30 for 1500
+shot z02
+mash A,A,A,B every 30 for 1500
+shot z03
+mash A,A,A,B every 30 for 1500
+shot z04
+quit

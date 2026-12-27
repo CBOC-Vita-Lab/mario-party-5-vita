@@ -1,0 +1,41 @@
+# ws6: Button Mashers end-of-game save prompt: a shot every 25 frames from the game end
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl inst timeout 3000
+wait 100
+shot b0_inst
+press L
+wait 40
+mash_until m5 START every 25 timeout 6000
+wait 640
+shot s1
+wait 25
+shot s2
+wait 25
+shot s3
+wait 25
+shot s4
+wait 25
+shot s5
+wait 25
+shot s6
+wait 25
+shot s7
+wait 25
+shot s8
+wait 25
+shot s9
+wait 25
+shot s10
+wait 25
+shot s11
+wait 25
+shot s12
+wait 25
+shot s13
+wait 25
+shot s14
+wait 25
+quit

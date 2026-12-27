@@ -1,0 +1,15 @@
+# E1 benchmark: same route as e1_board.pad, then play the board until the first minigame (any m5xx / decathlon overlay) is entered and run in it.
+log boot: skip logos, title
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+log file select
+mash_until mdseldll A every 40 timeout 2000
+log mode select: Party Mode is the first entry
+mash_until mdpartydll A every 40 timeout 2000
+log party mode menus: mash A through player/char/map/turn/pack settings
+mash_until w01Dll A every 30 timeout 6000
+log board
+mash_until m5 A every 25 timeout 40000
+log minigame (or timeout)
+wait 4000
+quit

@@ -1,0 +1,58 @@
+# Shader harvest: Party Mode, 1 human + 3 CPU, whichever board MP5_TEST_BOARD names (default: the first). Same route as port/tests/party_toydream.pad (boot, logos, title, file select,
+# mode select, party setup, board turns, a minigame, party results), board overlay matched as "w0" (w01Dll..w07Dll). Run with MP5_TEST_TURNS=2.
+log boot: skip logos, title
+wait 150
+shot s01_logo
+wait 400
+shot s02_title
+mash_until fileseldll START+A every 40 timeout 3000
+log file select
+wait 200
+shot s03_fileselect
+mash_until mdseldll A every 40 timeout 2000
+log mode select: Party Mode is the first entry
+wait 100
+shot s04_modeselect
+mash_until mdpartydll A every 40 timeout 2000
+log party mode menus: mash A through player/char/map/turn/pack settings
+wait 200
+shot s05_partysetup
+mash_until w0 A every 30 timeout 6000
+log board
+wait 400
+shot s06_board_intro
+mash A,A,A,START every 25 for 1500
+shot s07_board_turn
+mash_until instDll A every 25 timeout 30000
+log minigame instructions (only START starts it; A does nothing there)
+wait 40
+shot s08_mg_instructions
+mash_until m5 START+A every 25 timeout 3000
+log minigame running
+wait 300
+shot s09_mg_play
+mash A every 25 for 900
+shot s10_mg_play2
+mash A every 25 for 900
+shot s11_mg_late
+log mash on to the next screen (minigame result / back to board)
+wait_leave m5 timeout 12000
+wait 200
+shot s12_after_mg
+# NOT START here: it opens the pause menu, whose windows the later presses pile up (a pause lock, then a heap exhaustion SEGV in zlib: board4/board6 'crashes')
+mash A,A,A,B every 25 for 600
+mash_until instDll A,A,A,B every 25 timeout 20000
+log final minigame instructions (START starts it)
+wait 40
+mash_until m5 START+A every 25 timeout 3000
+wait_leave m5 timeout 12000
+wait 200
+mash_until partyresult A,A,A,B every 25 timeout 60000
+log party results
+wait 300
+shot s13_party_results
+mash A every 40 for 1200
+shot s14_party_results2
+mash A every 40 for 1500
+log done
+quit

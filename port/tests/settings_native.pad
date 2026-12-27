@@ -1,0 +1,46 @@
+# Settings as a native Options-wheel item (the Rumble slot, sel 1 = default). Run (host GL build with -DMP5_HOST_SETTINGS_PAGE=ON):
+#   /build/mptools/heavy.sh env MP5_DISC=... MP5_GX=slim GXV_LA88=0 MP5_PAD_QUIT_AT_END=1 build/host32gl/mp5_host32 --frames 12000 --render 960x544 --pad-script port/tests/settings_native.pad --shots OUT --save-dir SAVE
+# The Kalmar intro needs five A presses; step 4 (the wheel) starts right after, so stop mashing there.
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+mash_until mdoptiondll A every 40 timeout 1500
+wait 300
+mash A every 40 for 210
+wait 200
+wait 5
+shot n1_wheel_settings_selected
+wait 3
+press A hold 6
+wait 60
+shot n2_page_open
+wait 3
+press DOWN hold 6 gap 14
+wait 20
+shot n3_page_row
+wait 3
+press R hold 6 gap 14
+wait 20
+shot n3b_page2
+wait 3
+press B hold 6
+wait 60
+shot n4_back_on_wheel
+wait 3
+stick 80 0 6
+wait 150
+shot n5_next_item
+wait 3
+quit

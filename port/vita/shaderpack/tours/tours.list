@@ -1,0 +1,121 @@
+# name  pad (relative to port/vita/shaderpack)  env...   Order = priority. Run by tour.sh, under the heavy-job lock.
+mg5 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=5 MP5_TEST_TURNS=2
+mg10 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=10 MP5_TEST_TURNS=2
+mg36 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=36 MP5_TEST_TURNS=2
+menus1 ../../tests/ws1_menus.pad
+board0 tours/board.pad MP5_TEST_BOARD=0 MP5_TEST_TURNS=4
+menus2 ../../tests/ws1_options.pad
+mini ../../tests/minigame_freeplay.pad
+setup ../../tests/ws3_setup.pad
+board1 tours/board.pad MP5_TEST_BOARD=1 MP5_TEST_TURNS=4
+sys ../../tests/ws3_system.pad MP5_TEST_OVL=systemdll
+staff ../../tests/ws3_staff.pad MP5_TEST_OVL=staffdll
+movie tours/movie.pad
+option ../../tests/modes1_option.pad MP5_TEST_UNLOCK=2
+sd ../../tests/modes1_sd.pad MP5_TEST_UNLOCK=2
+modes2_story ../../tests/modes2_story.pad MP5_TEST_UNLOCK=2
+modes1_mini_g0 ../../tests/modes1_mini_g0.pad MP5_TEST_UNLOCK=2
+mg0 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=0 MP5_TEST_TURNS=2
+mg1 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=1 MP5_TEST_TURNS=2
+mg2 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=2 MP5_TEST_TURNS=2
+mg3 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=3 MP5_TEST_TURNS=2
+mg4 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=4 MP5_TEST_TURNS=2
+mg6 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=6 MP5_TEST_TURNS=2
+mg7 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=7 MP5_TEST_TURNS=2
+mg8 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=8 MP5_TEST_TURNS=2
+mg9 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=9 MP5_TEST_TURNS=2
+mg11 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=11 MP5_TEST_TURNS=2
+mg12 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=12 MP5_TEST_TURNS=2
+mg13 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=13 MP5_TEST_TURNS=2
+mg14 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=14 MP5_TEST_TURNS=2
+mg15 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=15 MP5_TEST_TURNS=2
+mg16 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=16 MP5_TEST_TURNS=2
+mg17 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=17 MP5_TEST_TURNS=2
+mg18 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=18 MP5_TEST_TURNS=2
+mg19 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=19 MP5_TEST_TURNS=2
+mg20 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=20 MP5_TEST_TURNS=2
+mg21 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=21 MP5_TEST_TURNS=2
+mg22 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=22 MP5_TEST_TURNS=2
+mg23 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=23 MP5_TEST_TURNS=2
+mg24 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=24 MP5_TEST_TURNS=2
+mg25 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=25 MP5_TEST_TURNS=2
+mg26 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=26 MP5_TEST_TURNS=2
+mg27 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=27 MP5_TEST_TURNS=2
+mg28 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=28 MP5_TEST_TURNS=2
+mg29 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=29 MP5_TEST_TURNS=2
+mg30 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=30 MP5_TEST_TURNS=2
+mg31 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=31 MP5_TEST_TURNS=2
+mg32 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=32 MP5_TEST_TURNS=2
+mg33 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=33 MP5_TEST_TURNS=2
+mg34 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=34 MP5_TEST_TURNS=2
+mg35 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=35 MP5_TEST_TURNS=2
+mg37 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=37 MP5_TEST_TURNS=2
+mg38 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=38 MP5_TEST_TURNS=2
+mg39 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=39 MP5_TEST_TURNS=2
+mg40 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=40 MP5_TEST_TURNS=2
+mg41 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=41 MP5_TEST_TURNS=2
+mg42 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=42 MP5_TEST_TURNS=2
+mg43 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=43 MP5_TEST_TURNS=2
+mg44 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=44 MP5_TEST_TURNS=2
+mg45 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=45 MP5_TEST_TURNS=2
+mg46 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=46 MP5_TEST_TURNS=2
+mg47 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=47 MP5_TEST_TURNS=2
+mg48 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=48 MP5_TEST_TURNS=2
+mg49 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=49 MP5_TEST_TURNS=2
+mg50 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=50 MP5_TEST_TURNS=2
+mg51 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=51 MP5_TEST_TURNS=2
+mg52 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=52 MP5_TEST_TURNS=2
+mg53 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=53 MP5_TEST_TURNS=2
+mg54 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=54 MP5_TEST_TURNS=2
+mg55 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=55 MP5_TEST_TURNS=2
+mg56 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=56 MP5_TEST_TURNS=2
+mg57 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=57 MP5_TEST_TURNS=2
+mg58 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=58 MP5_TEST_TURNS=2
+mg59 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=59 MP5_TEST_TURNS=2
+mg60 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=60 MP5_TEST_TURNS=2
+mg61 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=61 MP5_TEST_TURNS=2
+mg62 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=62 MP5_TEST_TURNS=2
+mg63 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=63 MP5_TEST_TURNS=2
+mg64 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=64 MP5_TEST_TURNS=2
+mg65 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=65 MP5_TEST_TURNS=2
+mg66 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=66 MP5_TEST_TURNS=2
+mg67 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=67 MP5_TEST_TURNS=2
+mg68 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=68 MP5_TEST_TURNS=2
+mg69 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=69 MP5_TEST_TURNS=2
+mg70 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=70 MP5_TEST_TURNS=2
+mg71 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=71 MP5_TEST_TURNS=2
+mg72 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=72 MP5_TEST_TURNS=2
+mg73 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=73 MP5_TEST_TURNS=2
+mg74 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=74 MP5_TEST_TURNS=2
+mg75 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=75 MP5_TEST_TURNS=2
+mg76 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=76 MP5_TEST_TURNS=2
+mg77 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=77 MP5_TEST_TURNS=2
+mg78 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=78 MP5_TEST_TURNS=2
+mg79 ../../tests/ws2_mg.pad MP5_TEST_MG_DIRECT=79 MP5_TEST_TURNS=2
+board2 tours/board.pad MP5_TEST_BOARD=2 MP5_TEST_TURNS=4
+board3 tours/board.pad MP5_TEST_BOARD=3 MP5_TEST_TURNS=4
+board4 tours/board.pad MP5_TEST_BOARD=4 MP5_TEST_TURNS=4
+board5 tours/board.pad MP5_TEST_BOARD=5 MP5_TEST_TURNS=4
+board6 tours/board.pad MP5_TEST_BOARD=6 MP5_TEST_TURNS=4
+story1 ../../tests/ws3_story.pad
+story2 ../../tests/modes1_story.pad
+hub ../../tests/mp_hub.pad
+omb ../../tests/modes1_omake_beach.pad MP5_TEST_UNLOCK=2
+omc ../../tests/modes1_omake_card.pad MP5_TEST_UNLOCK=2
+omi ../../tests/modes1_omake_ice.pad MP5_TEST_UNLOCK=2
+modes1_ovl ../../tests/modes1_ovl.pad MP5_TEST_UNLOCK=2
+modes2_mg_g1 ../../tests/modes2_mg_g1.pad MP5_TEST_UNLOCK=2
+modes2_mini_explore ../../tests/modes2_mini_explore.pad MP5_TEST_UNLOCK=2
+modes2_sd_trial2 ../../tests/modes2_sd_trial2.pad MP5_TEST_UNLOCK=2
+modes1_mini_g1 ../../tests/modes1_mini_g1.pad MP5_TEST_UNLOCK=2
+modes1_mini_g2 ../../tests/modes1_mini_g2.pad MP5_TEST_UNLOCK=2
+modes1_mini_g3 ../../tests/modes1_mini_g3.pad MP5_TEST_UNLOCK=2
+modes1_mini_g4 ../../tests/modes1_mini_g4.pad MP5_TEST_UNLOCK=2
+modes1_mini_g5 ../../tests/modes1_mini_g5.pad MP5_TEST_UNLOCK=2
+modes1_mini_walk0 ../../tests/modes1_mini_walk0.pad MP5_TEST_UNLOCK=2
+modes1_mini_walk1 ../../tests/modes1_mini_walk1.pad MP5_TEST_UNLOCK=2
+modes1_mini_walk2 ../../tests/modes1_mini_walk2.pad MP5_TEST_UNLOCK=2
+modes1_mini_walk3 ../../tests/modes1_mini_walk3.pad MP5_TEST_UNLOCK=2
+ws3_mini ../../tests/ws3_mini.pad MP5_TEST_UNLOCK=2
+ws3_title ../../tests/ws3_title.pad MP5_TEST_UNLOCK=2
+party_toydream ../../tests/party_toydream.pad MP5_TEST_UNLOCK=2

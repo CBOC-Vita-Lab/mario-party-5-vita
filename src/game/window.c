@@ -1,0 +1,2883 @@
+#include "game/window.h"
+#ifdef TARGET_PC
+#include "port/widescreen.h"
+#include "mp5_msgfix.h"
+#include "mp5_settings.h"
+#include "prompts.h"
+#define MP5_PING_NET    // ping_hud.h: mp5_ping_poll
+#include "ping_hud.h"
+#include "port/skip_draw.h"
+#include "settings_page.h"
+#include "port/touch_ui.h"
+#define WIN_PAGE_MARK 2
+#endif
+#include "game/gamework.h"
+#include "game/process.h"
+#include "game/data.h"
+#include "game/armem.h"
+#include "game/audio.h"
+#include "game/hu3d.h"
+#include "game/dvd.h"
+#include "game/pad.h"
+
+#include "game/disp.h"
+#include "datanum/win.h"
+#include "humath.h"
+
+#include "stdarg.h"
+#ifdef TARGET_HOST
+#include <stdlib.h>
+#include "port/test_env.h"
+#endif
+
+#ifdef BYTESWAPPING
+#include "port/byteswap.h"
+
+// message data files are big endian
+static inline u32 MesRead32(const u32 *ptr)
+{
+    u32 value = *ptr;
+    byteswap_u32(&value);
+    return value;
+}
+#endif
+
+#ifdef TARGET_PC
+// Message numbers are (dir << 16)|file with dir < 0x100; anything larger is a pointer to a string.
+// (the GameCube test for bit 31 does not hold for host or Vita addresses)
+#define MESS_IS_PTR(messNum) ((u32)(messNum) >= 0x01000000)
+#endif
+
+#define WIN_COMKEY_MAX 256
+
+typedef struct spcFontTbl_s {
+    ANIMDATA **animP;
+    s16 animBank;
+    s16 w;
+    s16 h;
+    s16 centerX;
+    s16 centerY;
+} SPCFONTTBL;
+
+typedef struct winComKey_s {
+    s16 time;
+    u32 key[GW_PLAYER_MAX];
+} WINCOMKEY;
+
+#ifdef TARGET_PC
+// The argument of a control code (31 insert, 14 icon, 28 voice, 30 colour) counts from 1 and indexes a small table. The game's own messages stay
+// inside; text put together at run time (player names) must not leave it either. FALSE: the code does nothing.
+#define MESS_ARG_OK(arg, max) ((u8)((arg)-1) < (max))
+#else
+#define MESS_ARG_OK(arg, max) (1)
+#endif
+
+static u8 mesWInsert[HUWIN_INSERTMES_MAX];
+static WINCOMKEY winComKeyBuf[WIN_COMKEY_MAX];
+static u32 winKey[GW_PLAYER_MAX];
+#ifdef PORT_ID_FRONT
+HUWIN winDataTbl[HUWIN_MAX+1];
+#else
+HUWIN winData[HUWIN_MAX];
+#endif
+
+static ANIMDATA *iconAnim;
+static ANIMDATA *cursorAnim;
+static ANIMDATA *cardAnimA;
+static ANIMDATA *cardAnimB;
+static HUPROCESS *winProc;
+void *messDataPtr;
+static s32 messDataNo;
+static s16 winMaxWidth;
+static s16 winMaxHeight;
+static u8 winTabSize;
+static u8 winInsertF;
+static AMEM_PTR winAMemP;
+static u8 *fontWidthP;
+static s32 cancelCRF;
+static s16 mesCharCnt;
+static s16 comKeyIdxNow;
+static s16 comKeyIdx;
+static u8 LanguageNo;
+static ANIMDATA *fontAnim;
+
+s16 winPrio = 1000;
+static BOOL newMessDataF = TRUE;
+
+static SPCFONTTBL spcFontTbl[] = {
+    {   &iconAnim,  0, 20, 24,  10, 12 },
+    {   &iconAnim,  1, 20, 24,  10, 12 },
+    {   &iconAnim,  2, 20, 24,  10, 12 },
+    {   &iconAnim,  3, 20, 24,  10, 12 },
+    {   &iconAnim,  4, 20, 24,  10, 12 },
+    {   &iconAnim,  5, 20, 24,  10, 12 },
+    {   &iconAnim,  6, 20, 24,  10, 12 },
+    {   &iconAnim,  7, 20, 24,  10, 12 },
+    {   &iconAnim,  8, 20, 24,  10, 12 },
+    {   &iconAnim,  9, 20, 24,  10, 12 },
+    {   &iconAnim, 10, 20, 24,  10, 12 },
+    {   &iconAnim, 11, 30, 24,  15, 12 },
+    {   &iconAnim, 12, 20, 24,  10, 12 },
+    {   &iconAnim, 13, 20, 24,  10, 12 },
+    {   &iconAnim, 14, 20, 24,  10, 12 },
+    {   &iconAnim, 15, 20, 24,  10, 12 },
+    {   &iconAnim, 16, 20, 24,  10, 12 },
+    {   &iconAnim, 17, 20, 24,  10, 12 },
+    {   &iconAnim, 18, 20, 24,  10, 12 },
+    {   &iconAnim, 19, 24, 24,  12, 12 },
+    { &cursorAnim,  0, 40, 32, -15, 18 },
+    {  &cardAnimA,  0, 32, 32,  16, 16 },
+    {  &cardAnimB,  0, 32, 32,  16, 16 }
+};
+#define SPCFONT_MAX ((s32)(sizeof(spcFontTbl)/sizeof(spcFontTbl[0])))
+
+u8 charWETbl[] = {
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+     8,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+    20,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 18, 20, 12, 12, 11, 14,
+     8, 13, 12, 12, 12, 12, 12, 12, 12,  9, 11, 12, 11, 15, 12, 13,
+    12, 13, 12, 12, 11, 12, 11, 15, 12, 13, 11, 12,  6,  8,  8, 12,
+    20, 12, 11, 12, 11, 11,  9, 12, 11,  4,  8, 11,  4, 14, 11, 12,
+    11, 12,  9, 11,  9, 11, 11, 15, 11, 11, 11,  4, 13,  8, 14, 12,
+     9,  8,  8,  8, 20,  4, 12, 16, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 12, 12, 12, 12, 12, 12, 12, 12,  8,  8, 12, 12, 12, 12, 16,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    12, 12,  7, 14, 17, 13, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 16, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20
+};
+
+u8 charWJTbl[] = {
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,  0, 20,  0,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 80,  0, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+     0,  0, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20
+};
+
+static u8 ATTRIBUTE_ALIGN(32) charColPal[2][3][HUWIN_MESCOL_MAX] = {
+    0, 0, 0,
+    0, 0, 255,
+    255, 0, 0,
+    255, 0, 255,
+    0, 255, 0,
+    0, 255, 255,
+    255, 160, 0,
+    255, 255, 255,
+    96, 96, 96,
+    144, 144, 144,
+    0, 0, 0,
+    96, 176, 255,
+    255, 64, 128,
+    255, 0, 255,
+    0, 255, 0,
+    0, 255, 255,
+    255, 255, 0,
+    255, 255, 255,
+    96, 96, 96,
+    144, 144, 144
+};
+
+static unsigned int frameFileTbl[] = {
+    WIN_ANM_frame1,
+    WIN_ANM_frame2,
+    WIN_ANM_frame3,
+    HU_DATANUM_NONE,
+    WIN_ANM_frame4,
+    HU_DATANUM_NONE,
+    WIN_ANM_frame1,
+    HU_DATANUM_NONE
+};
+
+static char *mesDataTbl[] = {
+    "mess/messdata.bin",
+    "mess/board.dat",
+    "mess/messdata_eng.bin",
+    "mess/board.dat",
+    "mess/messdata.bin",
+    "mess/board.dat",
+};
+
+static int speakerSeIdTbl[21] = {};
+
+static void MesDispFunc(HUSPRITE *sprP);
+static u8 winBGMake(ANIMDATA *bgAnim, ANIMDATA *frameAnim);
+static void HuWinProc(void);
+static void HuWinDrawMes(HUWINID winId);
+static BOOL HuWinCR(HUWIN *winP);
+static void _HuWinHomeClear(HUWIN *winP);
+static void HuWinKeyWait(HUWINID winId);
+static s16 HuWinSpcFontEntry(HUWIN *winP, s16 entry, s16 x, s16 y);
+static void HuWinSpcFontClear(HUWIN *winP);
+static void HuWinChoice(HUWIN *winP);
+static void GetMesMaxSizeSub(u32 messNum);
+static s32 GetMesMaxSizeSub2(HUWIN *winP, void *data);
+static u32 HuWinActivePadGet(HUWIN *winP);
+static u32 HuWinActiveKeyGetX(HUWIN *winP);
+
+void HuWindowInit(void)
+{
+    s16 i;
+    winAMemP = HuAR_DVDtoARAM(DATA_win);
+    for(i=0; i<HUWIN_MAX; i++) {
+        winData[i].grpId = HUSPR_GRP_NONE;
+    }
+    winProc = NULL;
+    winPrio = 1000;
+}
+
+#ifdef TARGET_PC
+// Swaps the window icons (GameCube A, B, X, Y, Z, L, R, Start, sticks) for Vita glyphs for the current control layout.
+// Called when the icons load and by the settings page after a layout change.
+void HuWinIconsRefresh(void)
+{
+    s16 w[20];
+    s16 cx[20];
+    s16 i;
+    if(!iconAnim) {
+        return;
+    }
+    for(i=0; i<20; i++) {
+        w[i] = spcFontTbl[i].w;
+        cx[i] = spcFontTbl[i].centerX;
+    }
+    mp5_prompts_patch_icons(iconAnim, w, cx);
+    for(i=0; i<20; i++) {
+        spcFontTbl[i].w = w[i];
+        spcFontTbl[i].centerX = cx[i];
+    }
+}
+#endif
+
+void HuWinInit(s32 _messDataNo)
+{
+    void *data;
+    s16 i;
+    if(winProc) {
+        return;
+    }
+    HuAR_ARAMtoMRAM(winAMemP);
+    winProc = HuPrcCreate(HuWinProc, 100, 4096, 0);
+    HuPrcSetStat(winProc, HU_PRC_STAT_PAUSE_ON|HU_PRC_STAT_UPAUSE_ON);
+    LanguageNo = GWLanguageGet();
+    messDataNo = _messDataNo;
+    fontWidthP = (LanguageNo == HUWIN_LANG_JAPAN) ? charWJTbl : charWETbl;
+    HuWinMesRead();
+    for(i=0; i<HUWIN_MAX; i++) {
+        winData[i].grpId = HUSPR_GRP_NONE;
+    }
+#ifdef PORT_ID_FRONT
+    winData[-1].grpId = HUSPR_GRP_NONE;
+#endif
+    if(!fontAnim) {
+        data = HuDataReadNum(WIN_ANM_font, HU_MEMNUM_OVL);
+        fontAnim = HuSprAnimRead(data);
+    }
+    if(!iconAnim) {
+        data = HuDataReadNum(WIN_ANM_icon, HU_MEMNUM_OVL);
+        iconAnim = HuSprAnimRead(data);
+        HuSprAnimLock(iconAnim);
+#ifdef TARGET_PC
+        HuWinIconsRefresh();
+#endif
+    }
+    if(!cursorAnim) {
+        data = HuDataReadNum(WIN_ANM_cursor, HU_MEMNUM_OVL);
+        cursorAnim = HuSprAnimRead(data);
+        HuSprAnimLock(cursorAnim);
+    }
+    if(!cardAnimA) {
+        data = HuDataReadNum(WIN_ANM_cardA, HU_MEMNUM_OVL);
+        cardAnimA = HuSprAnimRead(data);
+        HuSprAnimLock(cardAnimA);
+    }
+    if(!cardAnimB) {
+        data = HuDataReadNum(WIN_ANM_cardB, HU_MEMNUM_OVL);
+        cardAnimB = HuSprAnimRead(data);
+        HuSprAnimLock(cardAnimB);
+    }
+    HuDataDirClose(DATA_win);
+    HuWinComKeyReset();
+    winPrio = 1000;
+#ifdef TARGET_PC
+    mp5_settings_apply_audio();
+    if(mp5s_get(MP5S_ASPECT) != MP5_ASPECT_AUTO) {
+        PortWsSetMode(mp5s_widescreen_mode());
+    }
+#endif
+}
+
+#ifdef TARGET_PC
+#include "port/test_env.h"
+#include <stdio.h>
+static int winLogOn(void)
+{
+    static int on = -1;
+    if(on < 0) { const char *e = MP5_TEST_ENV("MP5_TEST_WINLOG"); on = e && *e; }
+    return on;
+}
+static int winLive(void)
+{
+    int n = 0, i;
+    for(i=0; i<HUWIN_MAX; i++) if(winData[i].grpId != HUSPR_GRP_NONE) n++;
+    return n;
+}
+#endif
+
+HUWINID HuWinCreate(float posX, float posY, s16 winW, s16 winH, s16 frame)
+{
+    GXColor bgColor = { 64, 16, 128, 255 };
+    HUWINID winId;
+    s16 i;
+    HUWIN *winP;
+    HUSPRGRPID grpId;
+    HUSPRID sprId;
+    ANIMDATA *bgAnim;
+    void *data;
+    for(winId=0; winId<HUWIN_MAX; winId++) {
+        if(winData[winId].grpId == HUSPR_GRP_NONE) {
+            break;
+        }
+    }
+    if(winId == HUWIN_MAX) {
+#ifdef TARGET_PC
+        if(winLogOn()) fprintf(stderr, "[winlog] CREATE FAILED (all %d used) from %p\n", HUWIN_MAX, __builtin_return_address(0));
+#endif
+        return HUWIN_NONE;
+    }
+#ifdef TARGET_PC
+    if(winLogOn()) fprintf(stderr, "[winlog] create id=%d live=%d %dx%d from %p\n", winId, winLive()+1, winW, winH, __builtin_return_address(0));
+#endif
+    winP = &winData[winId];
+    winP->grpId = grpId = HuSprGrpCreate(HUWIN_SPR_MAX);
+    if(frame < 0 || frame >= 4) {
+        frame = 0;
+    }
+    winW = (winW+15)&0xFFF0;
+    winH = (winH+15)&0xFFF0;
+    if(posX == HUWIN_POS_CENTER) {
+        winP->pos.x = (HU_DISP_WIDTH-winW)/2;
+    } else {
+        winP->pos.x = posX;
+    }
+    if(posY == HUWIN_POS_CENTER) {
+        winP->pos.y = (HU_DISP_HEIGHT-winH)/2;
+    } else {
+        winP->pos.y = posY;
+    }
+    HuSprGrpCenterSet(grpId, winW/2, winH/2);
+    HuSprGrpPosSet(grpId, winP->pos.x, winP->pos.y);
+    data = HuAR_ARAMtoMRAMFileRead(frameFileTbl[(frame*2)+0], HU_MEMNUM_OVL, HEAP_MODEL);
+    winP->animFrame[0] = HuSprAnimRead(data);
+    sprId = winP->sprId[0] = HuSprCreate(winP->animFrame[0], winPrio, 0);
+    HuSprGrpMemberSet(grpId, 0, sprId);
+    HuSprTPLvlSet(grpId, 0, 0.9f);
+    bgAnim = HuSprAnimMake(winW/16, winH/16, ANIM_BMP_IA4);
+    HuSprBGSet(grpId, 0, bgAnim, 0);
+    winP->bgPalNum = winBGMake(bgAnim, winP->animFrame[0]);
+    if(frameFileTbl[(frame*2)+1] != HU_DATANUM_NONE) {
+        data = HuAR_ARAMtoMRAMFileRead(frameFileTbl[(frame*2)+1], HU_MEMNUM_OVL, HEAP_MODEL);
+        winP->animFrame[1] = HuSprAnimRead(data);
+        sprId = winP->sprId[1] = HuSprCreate(winP->animFrame[1], winPrio, 0);
+        HuSprGrpMemberSet(grpId, 1, sprId);
+        HuSprBGSet(grpId, 1, bgAnim, 0);
+        HuWinBGColSet(winId, &bgColor);
+    } else {
+        winP->animFrame[1] = NULL;
+    }
+    sprId = winP->sprId[2] = HuSprFuncCreate(MesDispFunc, winPrio);
+    {
+        HUSPRITE *sprP = &HuSprData[sprId];
+        sprP->work[0] = winId;
+    }
+    HuSprGrpMemberSet(grpId, 2, sprId);
+    winP->charEntryNum = 0;
+    winP->charEntryMax = (winW/20)*(winH/24)*5;
+    winP->charEntry = HuMemDirectMalloc(HEAP_HEAP, sizeof(WINCHARENTRY)*winP->charEntryMax);
+    winP->attr = HUWIN_ATTR_NONE;
+#ifdef TARGET_PC
+    winP->portPageF = FALSE;
+#endif
+    winP->stat = HUWIN_STAT_NONE;
+    winP->unk94 = 0;
+    winP->mesTime = 0;
+    winP->mesX = winP->mesY = 0;
+    winP->mesRectX = 8;
+    winP->mesRectY = 8;
+    winP->mesRectW = winW-8;
+    winP->mesRectH = winH-8;
+    winP->mesSpeed = 1;
+    winP->mesCol = HUWIN_MESCOL_WHITE;
+    winP->mesColShadow = HUWIN_MESCOL_BLACK;
+    winP->padMask = HUWIN_PLAYER_ALL;
+    winP->disablePlayer = HUWIN_PLAYER_NONE;
+    winP->messSp = 0;
+    winP->messData = NULL;
+    winP->choiceNum = 0;
+    winP->prio = winPrio;
+    winP->charPadX = 1;
+    winP->charPadY = 2;
+    winP->winW = winW;
+    winP->winH = winH;
+    winP->scissorX = winP->scissorY = 0;
+    winP->scissorW = HU_FB_WIDTH;
+    winP->scissorH = HU_FB_HEIGHT;
+    winP->tabW = 24;
+    winP->pushKey = PAD_BUTTON_A|PAD_BUTTON_B;
+    winP->choiceEndSe = MSM_SE_CMN_03;
+    winP->drawNo = 0;
+    if(frame == 0 || frame == 2) {
+        memcpy(&winP->mesPal[0][0], &charColPal[1][0][0], HUWIN_MESCOL_MAX*3);
+    } else {
+        memcpy(&winP->mesPal[0][0], &charColPal[0][0][0], HUWIN_MESCOL_MAX*3);
+        winP->mesColShadow = HUWIN_MESCOL_LIGHTGRAY;
+    }
+    for(i=0; i<HUWIN_INSERTMES_MAX; i++) {
+        winP->messDataInsert[i] = NULL;
+    }
+    for(i=HUWIN_SPR_BEGIN; i<HUWIN_SPR_MAX; i++) {
+        winP->sprId[i] = HUSPR_NONE;
+    }
+    winPrio -= 3;
+    if(winPrio < 500) {
+        winPrio = 1000;
+    }
+    for(i=0; i<HUWIN_CHOICE_MAX; i++) {
+        winP->choiceDisable[i] = FALSE;
+        winP->choiceData[i].stat = 0;
+    }
+    return winId;
+}
+
+void HuWinKill(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    
+    if(winP->grpId == HUSPR_GRP_NONE) {
+        return;
+    }
+#ifdef TARGET_PC
+    if(winLogOn()) fprintf(stderr, "[winlog] kill id=%d live=%d from %p\n", winId, winLive()-1, __builtin_return_address(0));
+#endif
+    HuMemDirectFree(winP->charEntry);
+    for(i=HUWIN_SPR_BEGIN; i<HUWIN_SPR_MAX; i++) {
+        if(winP->sprId[i] != HUSPR_NONE) {
+            HuSprGrpMemberKill(winP->grpId, i);
+        }
+    }
+    HuSprGrpKill(winP->grpId);
+    winP->grpId = HUSPR_GRP_NONE;
+}
+
+void HuWinAllKill(void)
+{
+    HUWINID i;
+    for(i=0; i<HUWIN_MAX; i++) {
+        if(winData[i].grpId != HUSPR_GRP_NONE) {
+            HuWinKill(i);
+        }
+    }
+    if(fontAnim) {
+        HuSprAnimKill(fontAnim);
+        fontAnim = NULL;
+    }
+    if(iconAnim) {
+        HuSprAnimKill(iconAnim);
+        iconAnim = NULL;
+    }
+    if(cursorAnim) {
+        HuSprAnimKill(cursorAnim);
+        cursorAnim = NULL;
+    }
+    if(cardAnimA) {
+        HuSprAnimKill(cardAnimA);
+        cardAnimA = NULL;
+    }
+    if(cardAnimB) {
+        HuSprAnimKill(cardAnimB);
+        cardAnimB = NULL;
+    }
+    if(winProc) {
+        HuPrcKill(winProc);
+        winProc = NULL;
+    }
+    if(messDataPtr) {
+        HuMemDirectFree(messDataPtr);
+        messDataPtr = NULL;
+    }
+    HuDataDirClose(DATA_win);
+}
+
+char *HuWinMesPtrGet(u32 messNum)
+{
+    if(!messDataPtr) {
+        OSReport("Error: Not Read Mess Data.");
+        return NULL;
+    }
+#ifdef TARGET_PC
+    {
+        // Vita wording instead of GameCube wording (Memory Card, Controller Socket, Rumble Feature ...)
+        char *mes = newMessDataF ? HuWinMesDataPtrGet(messDataPtr, messNum) : MessData_MesPtrGet(messDataPtr, messNum);
+        if(mes && LanguageNo != HUWIN_LANG_JAPAN) {
+            const unsigned char *fixed = mp5_msgfix((const unsigned char *)mes, messNum);
+            if(fixed) {
+                mes = (char *)fixed;
+            }
+        }
+        return mes;
+    }
+#else
+    if(newMessDataF) {
+        return HuWinMesDataPtrGet(messDataPtr, messNum);
+    } else {
+        return MessData_MesPtrGet(messDataPtr, messNum);
+    }
+#endif
+}
+
+u32 HuWinMesMaxDirGet(void)
+{
+    u32 *dirNum = messDataPtr;
+#ifdef BYTESWAPPING
+    return MesRead32(dirNum);
+#else
+    return *dirNum;
+#endif
+}
+
+u32 HuWinMesMaxNumGet(u32 dirNum)
+{
+    u32 dir = dirNum >> 16;
+    u32 *messData = messDataPtr;
+#ifdef BYTESWAPPING
+    if(dir >= MesRead32(messData)) {
+        OSReport("Error: Message Dir Over\n");
+    }
+    messData++;
+    messData += MesRead32(&messData[dir])/sizeof(u32);
+    return MesRead32(messData);
+#else
+    if(dir >= *messData) {
+        OSReport("Error: Message Dir Over\n");
+    }
+    messData++;
+    messData += messData[dir]/sizeof(u32);
+    return *messData;
+#endif
+}
+
+void *HuWinMesDataPtrGet(void *data, u32 messNum)
+{
+    u32 dir = messNum >> 16;
+    u32 num = messNum & 0xFFFF;
+    u32 *messData = data;
+#ifdef BYTESWAPPING
+    if(dir >= MesRead32(messData)) {
+        OSReport("Error: Message Dir Over\n");
+    }
+    messData++;
+    messData += MesRead32(&messData[dir])/sizeof(u32);
+    if(num >= MesRead32(messData)) {
+        OSReport("Error: Message Number Over\n");
+    }
+    messData++;
+    messData += MesRead32(&messData[num])/sizeof(u32);
+    messData++;
+    return messData;
+#else
+    if(dir >= *messData) {
+        OSReport("Error: Message Dir Over\n");
+    }
+    messData++;
+    messData += messData[dir]/sizeof(u32);
+    if(num >= *messData) {
+        OSReport("Error: Message Number Over\n");
+    }
+    messData++;
+    messData += messData[num]/sizeof(u32);
+    messData++;
+    return messData;
+#endif
+}
+
+static void MesDispFunc(HUSPRITE *sprP)
+{
+    HUWIN *winP = &winData[sprP->work[0]];
+    HUSPRGRP *sprGrpP;
+    float uvMaxX;
+    float uvMaxY;
+    float uvMinX;
+    float uvMinY;
+    float charW;
+    float charX;
+    float charY;
+    float charUvH;
+    s16 i;
+    u16 alpha;
+    s16 color;
+    Mtx scale;
+    Mtx modelview;
+    Mtx44 proj;
+
+    if(winP->charEntryNum) {
+        sprGrpP = &HuSprGrpData[winP->grpId];
+        GXInvalidateTexAll();
+#ifdef TARGET_PC
+        C_MTXOrtho(proj, 0.0f, HU_DISP_HEIGHT, -PortWsPad(), HU_DISP_WIDTH+PortWsPad(), 0.0f, 10.0f);
+#else
+        C_MTXOrtho(proj, 0.0f, HU_DISP_HEIGHT, 0.0f, HU_DISP_WIDTH, 0.0f, 10.0f);
+#endif
+        GXSetProjection(proj, GX_ORTHOGRAPHIC);
+        GXClearVtxDesc();
+        GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+        GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+        GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+#ifdef TARGET_PC
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+#else
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_RGBA6, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_RGBA6, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGB, GX_RGBA8, 0);
+#endif
+        GXSetCullMode(GX_CULL_NONE);
+        GXSetNumTexGens(1);
+        GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
+        GXSetNumTevStages(1);
+        GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_RASC, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
+        GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+        GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_RASA, GX_CA_TEXA, GX_CA_ZERO);
+        GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+        GXSetNumChans(1);
+        GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, 1, GX_DF_CLAMP, GX_AF_SPOT);
+        GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_NOOP);
+        GXSetAlphaCompare(GX_GEQUAL, 1, GX_AOP_AND, GX_GEQUAL, 1);
+        GXSetZCompLoc(0);
+        MTXRotRad(modelview, 'z', MTXDegToRad(sprP->zRot));
+        MTXScale(scale, sprP->scale.x, sprP->scale.y, 1.0f);
+        MTXConcat(modelview, scale, modelview);
+        mtxTransCat(modelview, sprP->pos.x, sprP->pos.y, 0.0f);
+        MTXConcat(*sprP->groupMtx, modelview, modelview);
+#ifdef TARGET_PC
+        if(PortWsActive()) {
+            /* WS1: the text moves with its window's group (edge anchor); a filled group's text is not stretched */
+            float shift, gscale;
+            PortWsGroupXform((int)(((char *)sprP->groupMtx-(char *)&HuSprGrpData[0].mtx)/sizeof(HUSPRGRP)), &shift, &gscale);
+            if(gscale != 1.0f) {
+                shift = 0.0f;
+            }
+            PortWsMtxPlace(modelview, shift, 1.0f);
+        }
+#endif
+        GXLoadPosMtxImm(modelview, 0);
+        GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+        HuSprTexLoad(fontAnim, 0, 0, GX_CLAMP, GX_CLAMP, GX_LINEAR);
+        GXBegin(GX_QUADS, GX_VTXFMT0, winP->charEntryNum*4);
+        charUvH = (LanguageNo == HUWIN_LANG_JAPAN) ? (24.0f/408.0f) : (24.0f/312.0f);
+        for(i=0; i<winP->charEntryNum; i++) {
+            charW = fontWidthP[winP->charEntry[i].charNo+48];
+            uvMinX = (20.0f/320.0f) * (winP->charEntry[i].charNo%16);
+            uvMinY = charUvH * (winP->charEntry[i].charNo/16);
+            charW--;
+            uvMaxX = uvMinX + (charW/320.0);
+            uvMaxY = uvMinY + charUvH;
+            charX = winP->charEntry[i].x;
+            charY = winP->charEntry[i].y;
+            color = winP->charEntry[i].color;
+            if(winP->mesSpeed != 0) {
+                alpha = winP->charEntry[i].fade * 8;
+            } else {
+                alpha = 255;
+            }
+            alpha = 255;
+            if(winP->charEntry[i].fade < 31) {
+                winP->charEntry[i].fade++;
+            }
+            GXPosition3f32(charX + 1.0f, charY, 0.0f);
+            GXColor4u8(winP->mesPal[color][0], winP->mesPal[color][1], winP->mesPal[color][2], alpha);
+#ifdef TARGET_PC
+            GXTexCoord2f32(uvMinX, uvMinY);
+#else
+            GXPosition2f32(uvMinX, uvMinY);
+#endif
+            GXPosition3f32(charX + charW, charY, 0.0f);
+            GXColor4u8(winP->mesPal[color][0], winP->mesPal[color][1], winP->mesPal[color][2], alpha);
+#ifdef TARGET_PC
+            GXTexCoord2f32(uvMaxX, uvMinY);
+#else
+            GXPosition2f32(uvMaxX, uvMinY);
+#endif
+            GXPosition3f32(charX + charW, charY + 24.0f, 0.0f);
+            GXColor4u8(winP->mesPal[color][0], winP->mesPal[color][1], winP->mesPal[color][2], alpha);
+#ifdef TARGET_PC
+            GXTexCoord2f32(uvMaxX, uvMaxY);
+#else
+            GXPosition2f32(uvMaxX, uvMaxY);
+#endif
+            GXPosition3f32(charX + 1.0f, charY + 24.0f, 0.0f);
+            GXColor4u8(winP->mesPal[color][0], winP->mesPal[color][1], winP->mesPal[color][2], alpha);
+#ifdef TARGET_PC
+            GXTexCoord2f32(uvMinX, uvMaxY);
+#else
+            GXPosition2f32(uvMinX, uvMaxY);
+#endif
+        }
+        GXEnd();
+        mesCharCnt++;
+    }
+}
+
+#ifdef TARGET_PC
+// Frame rate counter (Settings > Picture): "FPS 60" in the corner, drawn with the game's own font as the last sprite of the frame.
+static HUSPRID fpsSpr = HUSPR_NONE;
+static s32 fpsCount;
+static s32 fpsShown;
+static OSTick fpsTick;
+
+static s32 fpsWorstMs;
+static s32 fpsWorstShown;
+static OSTick fpsLast;
+
+// Draws one line of the overlay (shadow, then white text) at logical (x, y); the game's own font, letters / digits only (16 = space).
+static void FpsDrawLine(const u8 *text, s16 n, float x, float y)
+{
+    s16 i, pass;
+    for(pass=0; pass<2; pass++) {
+        float cx = x;
+        u8 col = pass ? 255 : 0;        // shadow first, then the white text
+        float off = pass ? 0.0f : 2.0f;
+        for(i=0; i<n; i++) {
+            s16 c = text[i];
+            s16 charNo = c-48;
+            float charW = fontWidthP[c]-1;
+            float uvMinX, uvMinY, uvMaxX, uvMaxY, cy;
+            s16 k;
+            if(c < 48) {
+                cx += charW + 1.0f;
+                continue;
+            }
+            uvMinX = (20.0f/320.0f) * (charNo%16);
+            uvMinY = (24.0f/312.0f) * (charNo/16);
+            uvMaxX = uvMinX + (charW/320.0f);
+            uvMaxY = uvMinY + (24.0f/312.0f);
+            cy = y + off;
+            for(k=0; k<4; k++) {
+                float px = ((k == 0 || k == 3) ? cx+1.0f : cx+charW) + off;
+                float py = (k < 2) ? cy : cy+24.0f;
+                float u = (k == 0 || k == 3) ? uvMinX : uvMaxX;
+                float v = (k < 2) ? uvMinY : uvMaxY;
+                GXPosition3f32(px, py, 0.0f);
+                GXColor4u8(col, col, col, 255);
+                GXTexCoord2f32(u, v);
+            }
+            cx += charW + 1.0f;
+        }
+    }
+}
+
+static s16 FpsPutNum(u8 *text, s16 n, s32 v)
+{
+    if(v >= 1000) {
+        text[n++] = '0'+(v/1000)%10;
+    }
+    if(v >= 100) {
+        text[n++] = '0'+(v/100)%10;
+    }
+    if(v >= 10) {
+        text[n++] = '0'+(v/10)%10;
+    }
+    text[n++] = '0'+v%10;
+    return n;
+}
+
+static s16 FpsPutStr(u8 *text, s16 n, const char *s)
+{
+    while(*s) {
+        text[n++] = (*s == ' ') ? 16 : (u8)*s;
+        s++;
+    }
+    return n;
+}
+
+// Performance overlay (Settings > Picture): "FPS 60" in the corner (Detailed: also the slowest frame of the last second in ms and the free heap in MB).
+static void FpsDispFunc(HUSPRITE *sprP)
+{
+    u8 text[3][40];
+    s16 n[3];
+    s16 lines;
+    Mtx modelview;
+    Mtx44 proj;
+    Mp5PingModel ping;
+
+    if(!fontAnim) {
+        return;
+    }
+    {
+        OSTick now = OSGetTick();
+        s32 frameMs = fpsLast ? (s32)OSTicksToMilliseconds(now - fpsLast) : 0;
+        fpsLast = now;
+        if(frameMs > fpsWorstMs) {
+            fpsWorstMs = frameMs;
+        }
+        fpsCount += !PortDrawSkipping();    // pictures, not game steps: an undrawn step is not a frame
+        if(OSTicksToMilliseconds(now - fpsTick) >= 1000) {
+            fpsShown = (fpsCount * 1000 + OSTicksToMilliseconds(now - fpsTick) / 2) / OSTicksToMilliseconds(now - fpsTick);
+            fpsWorstShown = fpsWorstMs;
+            fpsWorstMs = 0;
+            fpsCount = 0;
+            fpsTick = now;
+        }
+    }
+    if(PortDrawSkipping()) {    // nothing of this step is drawn
+        return;
+    }
+    lines = 0;
+    if(mp5s_get(MP5S_FPS) != 0) {
+        n[0] = FpsPutStr(text[0], 0, "FPS ");
+        n[0] = FpsPutNum(text[0], n[0], fpsShown);
+        lines = 1;
+        if(mp5s_get(MP5S_FPS) == MP5_PERF_DETAIL) {
+            n[1] = FpsPutStr(text[1], 0, "MS ");
+            n[1] = FpsPutNum(text[1], n[1], fpsWorstShown);
+            n[1] = FpsPutStr(text[1], n[1], " MB ");
+            n[1] = FpsPutNum(text[1], n[1], (s32)HuRestMemGet(HEAP_HEAP) >> 20);
+            lines = 2;
+        }
+    }
+    if(mp5_ping_poll((int)OSTicksToMilliseconds(OSGetTick()), &ping)) {    // Settings > Vita > Ping Display, during a network party
+        n[lines] = FpsPutStr(text[lines], 0, "PING ");
+        n[lines] = FpsPutNum(text[lines], n[lines], ping.rtt_ms < 0 ? 0 : ping.rtt_ms);
+        lines++;
+    }
+    if(!lines) {
+        return;
+    }
+    GXInvalidateTexAll();
+#ifdef TARGET_PC
+    C_MTXOrtho(proj, 0.0f, HU_DISP_HEIGHT, -PortWsPad(), HU_DISP_WIDTH+PortWsPad(), 0.0f, 10.0f);
+#else
+    C_MTXOrtho(proj, 0.0f, HU_DISP_HEIGHT, 0.0f, HU_DISP_WIDTH, 0.0f, 10.0f);
+#endif
+    GXSetProjection(proj, GX_ORTHOGRAPHIC);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    GXSetCullMode(GX_CULL_NONE);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
+    GXSetNumTevStages(1);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_RASC, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_RASA, GX_CA_TEXA, GX_CA_ZERO);
+    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+    GXSetNumChans(1);
+    GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, 1, GX_DF_CLAMP, GX_AF_SPOT);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_NOOP);
+    GXSetAlphaCompare(GX_GEQUAL, 1, GX_AOP_AND, GX_GEQUAL, 1);
+    GXSetZCompLoc(0);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+    MTXIdentity(modelview);
+    GXLoadPosMtxImm(modelview, 0);
+    HuSprTexLoad(fontAnim, 0, 0, GX_CLAMP, GX_CLAMP, GX_LINEAR);
+    {
+        s16 i, j, total = 0;
+        for(i=0; i<lines; i++) {
+            for(j=0; j<n[i]; j++) {
+                if(text[i][j] >= 48) {
+                    total++;
+                }
+            }
+        }
+        GXBegin(GX_QUADS, GX_VTXFMT0, total*4*2);
+    }
+    {
+        s16 i;
+        for(i=0; i<lines; i++) {
+            FpsDrawLine(text[i], n[i], 14.0f, 6.0f + 24.0f*i);
+        }
+    }
+    GXEnd();
+}
+
+#ifdef TARGET_HOST
+// Host test aid: MP5_SETTINGS_TEST=<frame> opens the Settings page that many window ticks after the window system started
+// (the Options menu / pause screen that normally open it are not reachable in scripted runs).
+static void HuWinSettingsTestProc(void)
+{
+    mp5_settings_page_run();
+    HuPrcEnd();
+    while(1) {
+        HuPrcVSleep();
+    }
+}
+
+static void HuWinSettingsTest(void)
+{
+    static s32 tick = -1;
+    static s32 at = -2;
+    if(at == -2) {
+        const char *env = MP5_TEST_ENV("MP5_SETTINGS_TEST");
+        at = env ? atoi(env) : -1;
+    }
+    if(at < 0) {
+        return;
+    }
+    if(++tick == at) {
+        HUPROCESS *proc = HuPrcCreate(HuWinSettingsTestProc, 200, 16384, 0);
+        HuPrcSetStat(proc, HU_PRC_STAT_PAUSE_ON|HU_PRC_STAT_UPAUSE_ON);
+    }
+}
+#endif
+
+// Called once per frame from the window process: creates or removes the counter's sprite as the setting changes.
+static void HuWinFpsUpdate(void)
+{
+    BOOL want = mp5s_get(MP5S_FPS) != 0 || mp5s_ping_hud();
+    BOOL alive = fpsSpr != HUSPR_NONE && (HuSprData[fpsSpr].attr & HUSPR_ATTR_FUNC) && HuSprData[fpsSpr].func == FpsDispFunc;
+    if(want && !alive) {
+        fpsSpr = HuSprFuncCreate(FpsDispFunc, 10);
+        if(fpsSpr != HUSPR_NONE) {
+            HuSprData[fpsSpr].attr |= HUSPR_ATTR_NOPAUSE;
+        }
+        fpsCount = 0;
+        fpsTick = OSGetTick();
+    } else if(!want && alive) {
+        HuSprKill(fpsSpr);
+        fpsSpr = HUSPR_NONE;
+    }
+}
+#endif
+
+static u8 winBGMake(ANIMDATA *bgAnim, ANIMDATA *frameAnim)
+{
+    ANIMBMP *bmp;
+    s16 blockH;
+    s16 h;
+    s16 blockW;
+    s16 w;
+    s16 i;
+    s16 j;
+    u8 *bmpData;
+
+    w = bgAnim->bmp->sizeX;
+    h = bgAnim->bmp->sizeY;
+    blockW = (w+7) & 0xF8;
+    blockH = (h+3) & 0xFC;
+    bmpData = bgAnim->bmp->data = HuMemDirectMallocNum(HEAP_HEAP, blockW*blockH, HU_MEMNUM_OVL);
+    for(i=0; i<h; i++) {
+        if(i == 0) {
+            for(j=0; j<w; j++) {
+                if(j == 0) {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0;
+                } else if(j == w-1) {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x10;
+                } else {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x70;
+                }
+            }
+        } else if(i == h-1) {
+            for(j = 0; j < w; j++) {
+                if(j == 0) {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x20;
+                } else if(j == w - 1) {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x30;
+                } else {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x60;
+                }
+            }
+        } else {
+            for(j = 0; j < w; j++) {
+                if(j == 0) {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x40;
+                } else if(j == w-1) {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x50;
+                } else {
+                    bmpData[(j&7)+((j>>3)<<5)+(i>>2)*(blockW*4)+(i&3)*8] = 0x80;
+                }
+            }
+        }
+    }
+    DCStoreRangeNoSync(bgAnim->bmp->data, blockW*blockH);
+    return w;
+}
+
+#ifdef TARGET_PC
+/* Vita port: touch in the game's text windows (port/runtime/touch_ui.c turns it into presses of the player's own pad).
+ *  - a choice: tap its line;  - a message that waits for a button: tap anywhere;
+ *  - a button picture and its text ("(B) Back") in any window: that button;
+ *  - the port's own pages (Settings, Online, lobby; text built in memory, the marked line in yellow): tap a line to mark it and press Confirm there;
+ *    a line with a value is only marked, and the next tap changes the value. */
+#define WIN_TOUCH_LINE_H 26
+#define WIN_TOUCH_SEL_COL 6                       /* message colour code 7 */
+
+/* window icon bank -> pad button; sticks, arrows and pictures: 0 */
+static const u16 winTouchBtnTbl[13] = {
+    0, 0, PAD_BUTTON_A, PAD_BUTTON_B, PAD_BUTTON_X, PAD_BUTTON_Y, PAD_TRIGGER_R, PAD_TRIGGER_R, PAD_TRIGGER_L, PAD_TRIGGER_L, 0, PAD_TRIGGER_Z, PAD_BUTTON_START
+};
+
+/* the lobby: Confirm starts the party, so a tap on a player only marks the line */
+void HuWinTouchMarkOnly(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    winData[winId].portPageF = WIN_PAGE_MARK;
+}
+
+static BOOL HuWinTouchShown(HUWIN *winP)
+{
+    return winP->grpId != HUSPR_GRP_NONE && !(winP->attr & HUWIN_ATTR_DISPOFF);
+}
+
+/* the point inside the window (text coordinates); FALSE when it is outside */
+static BOOL HuWinTouchLocal(HUWIN *winP, float x, float y, float *lx, float *ly)
+{
+    *lx = x-winP->pos.x-PortWsGroupShift(winP->grpId);
+    *ly = y-winP->pos.y;
+    return *lx >= 0 && *lx < winP->winW && *ly >= 0 && *ly < winP->winH;
+}
+
+/* top left of an icon in text coordinates, -1 bank when the member is no window icon */
+static s16 HuWinTouchIcon(HUWIN *winP, s16 member, float *ix, float *iy)
+{
+    HUSPRITE *sprP;
+    if(winP->sprId[member] == HUSPR_NONE) {
+        return -1;
+    }
+    sprP = &HuSprData[winP->sprId[member]];
+    if(sprP->data != iconAnim || sprP->bank < 0 || sprP->bank >= 20) {
+        return -1;
+    }
+    *ix = sprP->pos.x+(winP->winW/2)-spcFontTbl[sprP->bank].centerX;
+    *iy = sprP->pos.y+(winP->winH/2)-spcFontTbl[sprP->bank].centerY;
+    return sprP->bank;
+}
+
+static u16 HuWinTouchButton(HUWIN *winP, float lx, float ly)
+{
+    s16 i, j, bank;
+    float ix, iy, jx, jy, end;
+    for(i=HUWIN_SPCFONT_BEGIN; i<HUWIN_SPCFONT_END; i++) {
+        bank = HuWinTouchIcon(winP, i, &ix, &iy);
+        if((bank == 13 || bank == 14) && winP->portPageF && ix >= 20 && lx >= ix-10 && lx < ix+30 && ly >= iy-6 && ly < iy+WIN_TOUCH_LINE_H+6) {
+            return bank == 13 ? PAD_BUTTON_LEFT : PAD_BUTTON_RIGHT;      /* the arrows beside a value */
+        }
+        if(bank < 0 || bank >= 13 || !winTouchBtnTbl[bank] || ly < iy-6 || ly >= iy+WIN_TOUCH_LINE_H+6 || lx < ix-4) {
+            continue;
+        }
+        end = ix+spcFontTbl[bank].w;
+        for(j=0; j<winP->charEntryNum; j++) {
+            WINCHARENTRY *c = &winP->charEntry[j];
+            s16 charX = c->x+(winP->winW/2);            /* letters are placed from the middle of the window */
+            s16 charY = c->y+(winP->winH/2);
+            if(charY > iy-8 && charY < iy+8 && charX+fontWidthP[c->charNo+48] > end) {
+                end = charX+fontWidthP[c->charNo+48];
+            }
+        }
+        for(j=HUWIN_SPCFONT_BEGIN; j<HUWIN_SPCFONT_END; j++) {
+            if(j != i && HuWinTouchIcon(winP, j, &jx, &jy) >= 0 && jy > iy-8 && jy < iy+8 && jx > ix && jx < end) {
+                end = jx;
+            }
+        }
+        if(lx < end+4) {
+            return winTouchBtnTbl[bank];
+        }
+    }
+    return 0;
+}
+
+static void HuWinTouchChoice(HUWINID winId, HUWIN *winP, BOOL inF, float lx, float ly)
+{
+    s16 i, j, goal, cur = winP->choice;
+    u16 dir;
+    if(cur < 0 || cur >= winP->choiceNum) {
+        return;
+    }
+    if(inF) {
+        for(i=0; i<winP->choiceNum; i++) {
+            WINCHOICE *c = &winP->choiceData[i];
+            float end = winP->winW;
+            BOOL nextF = FALSE;
+            for(j=0; j<winP->choiceNum; j++) {
+                if(winP->choiceData[j].y == c->y && winP->choiceData[j].x > c->x && winP->choiceData[j].x < end) {
+                    nextF = TRUE;
+                    end = winP->choiceData[j].x;
+                }
+            }
+            for(j=0; end == winP->winW && j<winP->choiceNum; j++) {
+                if(j != i && winP->choiceData[j].y == c->y) {
+                    /* the last of several side by side (Play, Copy, Erase) ends with its word; a line of its own takes the whole row */
+                    s16 k, last = c->x;
+                    for(k=0; k<winP->charEntryNum; k++) {
+                        s16 charX = winP->charEntry[k].x+(winP->winW/2), charY = winP->charEntry[k].y+(winP->winH/2);
+                        if(charY > c->y-8 && charY < c->y+8 && charX > last) {
+                            last = charX;
+                        }
+                    }
+                    end = last+40;
+                    break;
+                }
+            }
+            if(!(c->stat & 1) && lx >= c->x-44 && lx < end-(nextF ? 44 : 0) && ly >= c->y-2 && ly < c->y+WIN_TOUCH_LINE_H) {
+                PortTouchUse();
+                PortTouchGoto(PORT_TOUCH_ID_WIN+winId, i, PORT_TOUCH_CONFIRM);
+                break;
+            }
+        }
+    }
+    goal = PortTouchGoal(PORT_TOUCH_ID_WIN+winId);
+    if(goal < 0 || goal >= winP->choiceNum) {
+        return;
+    }
+    dir = 0;
+    if(goal != cur) {
+        if(winP->choiceData[goal].y != winP->choiceData[cur].y) {
+            dir = winP->choiceData[goal].y > winP->choiceData[cur].y ? PAD_BUTTON_DOWN : PAD_BUTTON_UP;
+        } else {
+            dir = winP->choiceData[goal].x > winP->choiceData[cur].x ? PAD_BUTTON_RIGHT : PAD_BUTTON_LEFT;
+        }
+    }
+    PortTouchDrive(PORT_TOUCH_ID_WIN+winId, cur, dir);
+}
+
+/* the marked line of a page of the port: its y, or -1; valueF: it shows value arrows */
+static s16 HuWinTouchMark(HUWIN *winP, BOOL *valueF)
+{
+    s16 i, bank, y = -1;
+    float ix, iy;
+    *valueF = FALSE;
+    for(i=0; i<winP->charEntryNum; i++) {
+        if(winP->charEntry[i].color == WIN_TOUCH_SEL_COL) {
+            y = winP->charEntry[i].y+(winP->winH/2);
+            break;
+        }
+    }
+    for(i=HUWIN_SPCFONT_BEGIN; y >= 0 && i<HUWIN_SPCFONT_END; i++) {
+        bank = HuWinTouchIcon(winP, i, &ix, &iy);
+        if((bank == 13 || bank == 14) && ix >= 150 && iy > y-8 && iy < y+8) {
+            *valueF = TRUE;
+        }
+    }
+    return y;
+}
+
+static void HuWinTouchPage(HUWINID winId, HUWIN *winP, BOOL inF, float lx, float ly)
+{
+    static BOOL downF;
+    static s16 markLast;
+    s16 i, goal, line;
+    BOOL valueF;
+    s16 mark = HuWinTouchMark(winP, &valueF);
+    if(mark < 0) {
+        u16 btn = 0;                                     /* a box that only offers "OK": a tap anywhere on it */
+        for(i=HUWIN_SPCFONT_BEGIN; inF && i<HUWIN_SPCFONT_END; i++) {
+            float ix, iy;
+            s16 bank = HuWinTouchIcon(winP, i, &ix, &iy);
+            if(bank >= 0 && bank < 13) {
+                btn |= winTouchBtnTbl[bank];
+            }
+        }
+        if(btn == PAD_BUTTON_A) {
+            PortTouchUse();
+            PortTouchPress(btn);
+        }
+        return;
+    }
+    if(inF) {
+        line = -1;
+        for(i=0; i<winP->charEntryNum; i++) {
+            s16 charY = winP->charEntry[i].y+(winP->winH/2);
+            if(ly >= charY && ly < charY+WIN_TOUCH_LINE_H) {
+                line = charY;
+                break;
+            }
+        }
+        if(line == -1) {
+            return;
+        }
+        PortTouchUse();
+        if(line > mark-8 && line < mark+8) {
+            if(winP->portPageF != WIN_PAGE_MARK) {
+                PortTouchPress(PAD_BUTTON_A);            /* a value goes on to the next one, round the end */
+            }
+            return;
+        }
+        downF = line > mark;
+        markLast = mark;
+        PortTouchGoto(PORT_TOUCH_ID_WIN+winId, line, PORT_TOUCH_CONFIRM);
+    }
+    goal = PortTouchGoal(PORT_TOUCH_ID_WIN+winId);
+    if(goal < 0) {
+        return;
+    }
+    if(goal > mark-8 && goal < mark+8) {
+        if(valueF || winP->portPageF == WIN_PAGE_MARK) {
+            PortTouchGoto(PORT_TOUCH_ID_WIN+winId, goal, PORT_TOUCH_SELECT);
+        }
+        PortTouchDrive(PORT_TOUCH_ID_WIN+winId, mark, 0);
+    } else if((goal > mark) != downF || (downF ? mark < markLast : mark > markLast)) {
+        PortTouchGoto(0, -1, PORT_TOUCH_SELECT);     /* walked past it or round the end: a heading or a line of text, not something to pick */
+    } else {
+        markLast = mark;
+        PortTouchDrive(PORT_TOUCH_ID_WIN+winId, mark, downF ? PAD_BUTTON_DOWN : PAD_BUTTON_UP);
+    }
+}
+
+/* TRUE when window a lies behind window b; two pages of the port in one layer: the smaller one is a box over the other */
+static BOOL HuWinTouchBehind(HUWIN *a, HUWIN *b)
+{
+    if(a->prio != b->prio) {
+        return a->prio > b->prio;
+    }
+    return a->winW*a->winH > b->winW*b->winH;
+}
+
+static void HuWinTouch(void)
+{
+    HUWINID winId, order[HUWIN_MAX];
+    s16 num, i, j;
+    float x, y, lx, ly;
+    BOOL tapF;
+    HUWIN *winP;
+    if(!PortTouchGesture()) {
+        return;
+    }
+    for(num=winId=0; winId<HUWIN_MAX; winId++) {         /* front to back */
+        if(HuWinTouchShown(&winData[winId])) {
+            for(i=num++; i>0 && HuWinTouchBehind(&winData[order[i-1]], &winData[winId]); i--) {
+                order[i] = order[i-1];
+            }
+            order[i] = winId;
+        }
+    }
+    for(j=0; j<num; j++) {
+        BOOL pageF, inF;
+        winP = &winData[winId = order[j]];
+        tapF = PortTouchPeek(&x, &y);
+        lx = ly = -1;
+        inF = tapF && HuWinTouchLocal(winP, x, y, &lx, &ly);
+        pageF = winP->messData && winP->portPageF;
+        if(inF && (pageF || !PortWsIsMinigame())) {
+            u16 btn = HuWinTouchButton(winP, lx, ly);
+            if(btn) {
+                PortTouchUse();
+                PortTouchPress(btn);
+                return;
+            }
+        }
+        if(winP->stat == HUWIN_STAT_CHOICE) {
+            HuWinTouchChoice(winId, winP, inF, lx, ly);
+            if(tapF) {
+                PortTouchUse();                          /* beside the answers: nothing, and nothing behind the question either */
+            }
+        } else if(winP->stat == HUWIN_STAT_KEYWAIT) {
+            if(tapF) {
+                PortTouchUse();
+                PortTouchPress(PAD_BUTTON_A);
+            }
+        } else if(pageF) {
+            HuWinTouchPage(winId, winP, inF, lx, ly);
+            if(tapF && winP->winW >= 400) {
+                PortTouchUse();                          /* a page covers what is behind it */
+            }
+        }
+    }
+}
+#endif
+
+static void HuWinProc(void)
+{
+    HUWIN *winP;
+    HUWINID winId;
+
+    while(1) {
+        HuPrcVSleep();
+#ifdef TARGET_PC
+        HuWinFpsUpdate();
+#endif
+#ifdef TARGET_HOST
+        HuWinSettingsTest();
+#endif
+        winP = winData;
+        for(winId=0; winId<HUWIN_MAX; winId++, winP++) {
+            if(winP->grpId != HUSPR_GRP_NONE && !(winP->attr & HUWIN_ATTR_DISPOFF)) {
+                switch(winP->stat) {
+                    case HUWIN_STAT_NONE:
+                        break;
+                        
+                    case HUWIN_STAT_DRAWMES:
+                        HuWinDrawMes(winId);
+                        break;
+                        
+                    case HUWIN_STAT_KEYWAIT:
+                        HuWinComKeyGet(winId, winKey);
+                        HuWinKeyWait(winId);
+                        break;
+                        
+                    case HUWIN_STAT_CHOICE:
+                        if(!(winP->attr & HUWIN_ATTR_CHOICEON) || HuWinActiveKeyGetX(winP) == 0) {
+                            winP->attr &= ~HUWIN_ATTR_CHOICEON;
+                            HuWinComKeyGet(winId, winKey);
+                            HuWinChoice(winP);
+                        }
+                        break;
+                }
+            }
+        }
+#ifdef TARGET_PC
+        HuWinTouch();
+#endif
+    }
+}
+
+static void charEntry(s16 window, s16 x, s16 y, s16 charNo, s16 color)
+{
+    HUWIN *winP = &winData[window];
+    WINCHARENTRY *winCharP = winP->charEntry;
+
+    winCharP = &winP->charEntry[winP->charEntryNum];
+    winCharP->x = x - winP->winW / 2;
+    winCharP->y = y - winP->winH / 2;
+    winCharP->charNo = charNo-48;
+    winCharP->color = color;
+    winCharP->fade = 0;
+    winP->charEntryNum++;
+    if(winP->charEntryNum >= winP->charEntryMax) {
+        winP->charEntryNum = winP->charEntryMax-1;
+    }
+}
+
+static void HuWinDrawMes(HUWINID winId) {
+    HUWIN *winP = &winData[winId];
+    HUSPRGRP *sprGrpP = &HuSprGrpData[winP->grpId];
+    s16 c;
+    s16 i;
+    s16 charW;
+    s16 tabW;
+    s16 insertMesNo;
+    s16 endF;
+    s16 shadowColor;
+    s16 color;
+    s16 messW;
+
+    winP->mesTime += 3;
+    while(winP->mesTime >= winP->mesSpeed || (winP->attr & HUWIN_ATTR_CHOICE)) {
+        winP->mesTime = 0;
+        charW = winP->charPadX + fontWidthP[winP->messData[0]];
+        endF = FALSE;
+        if(winP->messData[0] != 0 && (winP->attr & HUWIN_ATTR_KEYWAIT_MESS)) {
+            winP->attr &= ~HUWIN_ATTR_KEYWAIT_MESS;
+            _HuWinHomeClear(winP);
+            if(winP->attr & HUWIN_ATTR_ALIGN_CENTER) {
+                messW = GetMesMaxSizeSub2(winP, winP->messData);
+                winP->mesX = (winP->mesRectW - messW) / 2;
+            } else if(winP->attr & HUWIN_ATTR_ALIGN_RIGHT) {
+                messW = GetMesMaxSizeSub2(winP, winP->messData);
+                winP->mesX = winP->mesRectW - messW;
+            }
+        }
+        while(winP->messData[0] < 48 || winP->messData[0] == 255) {
+            switch(winP->messData[0]) {
+                case 0:
+                    if(winP->messSp == 0) {
+                        for(i=0; i<HUWIN_CHOICE_MAX; i++) {
+                            winP->choiceDisable[i] = FALSE;
+                        }
+                        winP->stat = 0;
+                        winP->attr &= ~HUWIN_ATTR_SETCOLOR;
+                        return;
+                    }
+                    winP->messSp--;
+                    winP->messData = winP->messDataStack[winP->messSp];
+                    break;
+                    
+                case 31:
+                    winP->messData++;
+                    insertMesNo = winP->messData[0]-1;
+#ifdef TARGET_PC
+                    if(!MESS_ARG_OK(winP->messData[0], HUWIN_INSERTMES_MAX) || winP->messSp >= HUWIN_INSERTMES_MAX) {
+                        if(winP->messData[0] == 0) {
+                            winP->messData--; // cut off after the code: end at the 0
+                        }
+                        break;
+                    }
+#endif
+                    if(winP->messDataInsert[insertMesNo] != 0) {
+                        winP->messDataStack[winP->messSp] = winP->messData;
+                        winP->messData = winP->messDataInsert[insertMesNo];
+                        winP->messSp++;
+                        if(winP->messData[0] != 11) {
+                            winP->messData--;
+                        }
+                    }
+                    break;
+                    
+                case 11:
+                    winP->attr &= ~(HUWIN_ATTR_WHITESPACE|HUWIN_ATTR_CHOICE);
+                    _HuWinHomeClear(winP);
+                    if(winP->attr & HUWIN_ATTR_ALIGN_CENTER) {
+                        messW = GetMesMaxSizeSub2(winP, winP->messData+1);
+                        winP->mesX = (winP->mesRectW-messW)/2;
+                    } else if(winP->attr & HUWIN_ATTR_ALIGN_RIGHT) {
+                        messW = GetMesMaxSizeSub2(winP, winP->messData+1);
+                        winP->mesX = winP->mesRectW-messW;
+                    }
+                    break;
+                    
+                case 30:
+                    winP->messData++;
+#ifdef TARGET_PC
+                    if(winP->messData[0] == 0) {
+                        winP->messData--;
+                        break;
+                    }
+#endif
+                    if(!(winP->attr & HUWIN_ATTR_SETCOLOR) && MESS_ARG_OK(winP->messData[0], HUWIN_MESCOL_MAX)) {
+                        winP->mesCol = winP->messData[0]-1;
+                    }
+                    break;
+                    
+                case 29:
+                    winP->attr ^= HUWIN_ATTR_OUTLINE;
+                    break;
+                    
+                case 10:
+                    winP->attr &= ~(HUWIN_ATTR_TEXTDISABLE|HUWIN_ATTR_CHOICE);
+                    if(winP->attr & HUWIN_ATTR_WHITESPACE) {
+                        if(!(winP->attr & HUWIN_ATTR_NOCR)) {
+                            if(HuWinCR(winP) != 0) {
+                                winP->messData++;
+                                HuWinKeyWaitEntry(winId);
+                                winP->attr |= HUWIN_ATTR_KEYWAIT_CLEAR;
+                                return;
+                            }
+                            if(winP->attr & HUWIN_ATTR_ALIGN_CENTER) {
+                                messW = GetMesMaxSizeSub2(winP, winP->messData+1);
+                                winP->mesX = (winP->mesRectW-messW)/2;
+                            } else if(winP->attr & HUWIN_ATTR_ALIGN_RIGHT) {
+                                messW = GetMesMaxSizeSub2(winP, winP->messData+1);
+                                winP->mesX = winP->mesRectW-messW;
+                            }
+                            break;
+                        }
+                        charW = fontWidthP[16]+winP->charPadX;
+                        /* fallthrough */
+                case 16:
+                case 27:
+                case 32:
+                        winP->attr |= HUWIN_ATTR_WHITESPACE;
+                        if(winP->mesX+charW > winP->mesRectW) {
+                            if(HuWinCR(winP) != 0) {
+                                winP->messData++;
+                                HuWinKeyWaitEntry(winId);
+                                winP->attr |= HUWIN_ATTR_KEYWAIT_CLEAR;
+                                return;
+                            }
+                            break;
+                        }
+                        winP->mesX += charW;
+                    }
+                    break;
+                    
+                case 14:
+                    winP->attr |= HUWIN_ATTR_WHITESPACE;
+                    winP->messData++;
+#ifdef TARGET_PC
+                    if(!MESS_ARG_OK(winP->messData[0], SPCFONT_MAX)) {
+                        if(winP->messData[0] == 0) {
+                            winP->messData--;
+                        }
+                        break;
+                    }
+#endif
+                    tabW = winP->charPadX+spcFontTbl[winP->messData[0]-1].w;
+                    if(winP->mesX+tabW > winP->mesRectW && HuWinCR(winP)) {
+                        winP->messData--;
+                        HuWinKeyWaitEntry(winId);
+                        winP->attr |= HUWIN_ATTR_KEYWAIT_CLEAR;
+                        return;
+                    }
+                    HuWinSpcFontEntry(winP, winP->messData[0]-1, winP->mesRectX+winP->mesX, winP->mesRectY+winP->mesY);
+                    winP->mesX += tabW;
+                    endF = TRUE;
+                    break;
+                    
+                case 28:
+                    winP->messData++;
+#ifdef TARGET_PC
+                    if(!MESS_ARG_OK(winP->messData[0], sizeof(speakerSeIdTbl)/sizeof(speakerSeIdTbl[0]))) {
+                        if(winP->messData[0] == 0) {
+                            winP->messData--;
+                        }
+                        break;
+                    }
+#endif
+                    HuAudFXPlay(speakerSeIdTbl[winP->messData[0]-1]);
+                    break;
+                    
+                case 255:
+                    winP->messData++;
+                    HuWinKeyWaitEntry(winId);
+                    winP->attr |= HUWIN_ATTR_KEYWAIT_MESS;
+                    winP->attr &= ~HUWIN_ATTR_WHITESPACE;
+                    return;
+                    
+                case 13:
+                    winP->choice = winP->choiceNum;
+
+                case 15:
+                    winP->attr |= HUWIN_ATTR_CHOICE;
+#ifdef TARGET_PC
+                    if(winP->choiceNum < 0 || winP->choiceNum >= HUWIN_CHOICE_MAX) {
+                        break;
+                    }
+#endif
+                    if(winP->choiceDisable[winP->choiceNum]) {
+                        winP->attr |= HUWIN_ATTR_TEXTDISABLE;
+                        winP->choiceData[winP->choiceNum].stat |= 1;
+                    } else {
+                        winP->choiceData[winP->choiceNum].stat &= ~1;
+                    }
+
+                    winP->choiceData[winP->choiceNum].x = winP->mesX + winP->mesRectY;
+                    winP->choiceData[winP->choiceNum].y = winP->mesY + winP->mesRectX;
+                    winP->choiceNum++;
+                    break;
+                    
+                case 12:
+                    winP->attr |= HUWIN_ATTR_WHITESPACE;
+                    tabW = winP->tabW*((winP->mesX+winP->tabW)/winP->tabW)-winP->mesX;
+                    if(winP->mesX+tabW > winP->mesRectW) {
+                        if(HuWinCR(winP)) {
+                            winP->messData++;
+                            HuWinKeyWaitEntry(winId);
+                            winP->attr |= HUWIN_ATTR_KEYWAIT_CLEAR;
+                            return;
+                        }
+                    } else {
+                        winP->mesX += tabW;
+                    }
+                    break;
+            }
+            winP->messData++;
+            charW = winP->charPadX+fontWidthP[winP->messData[0]];
+            if(endF) {
+                break;
+            }
+        }
+        if(endF == FALSE) {
+            if(winP->mesX+charW > winP->mesRectW && HuWinCR(winP)) {
+                HuWinKeyWaitEntry(winId);
+                winP->attr |= HUWIN_ATTR_KEYWAIT_CLEAR;
+                return;
+            }
+            c = winP->messData[0];
+            winP->attr |= HUWIN_ATTR_WHITESPACE;
+            if(winP->messData[1] == 128) {
+                if(c >= 150 && c <= 164) {
+                    c = c+106;
+                } else if(c >= 170 && c <= 174) {
+                    c = c+101;
+                } else if(c >= 214 && c <= 228) {
+                    c = c+67;
+                } else if(c >= 234 && c <= 238) {
+                    c = c+62;
+                }
+                winP->messData++;
+            } else if(winP->messData[1] == 129) {
+                if(c >= 170 && c <= 174) {
+                    c = c+106;
+                } else if(c >= 234 && c <= 238) {
+                    c = c+67;
+                }
+                winP->messData++;
+            }
+            color = (winP->attr & HUWIN_ATTR_TEXTDISABLE) ? HUWIN_MESCOL_DARKGRAY : winP->mesCol;
+            if(winP->attr & HUWIN_ATTR_OUTLINE) {
+                shadowColor = HUWIN_MESCOL_BLACK;
+                charEntry(winId, winP->mesRectX+winP->mesX+2, winP->mesRectY+winP->mesY, c, shadowColor);
+                charEntry(winId, winP->mesRectX+winP->mesX-2, winP->mesRectY+winP->mesY, c, shadowColor);
+                charEntry(winId, winP->mesRectX+winP->mesX, winP->mesRectY+winP->mesY+2, c, shadowColor);
+                charEntry(winId, winP->mesRectX+winP->mesX, winP->mesRectY+winP->mesY-2, c, shadowColor);
+                charEntry(winId, winP->mesRectX+winP->mesX, winP->mesRectY+winP->mesY, c, color);
+            } else {
+                charEntry(winId, winP->mesRectX+winP->mesX+2, winP->mesRectY+winP->mesY+2, c, winP->mesColShadow);
+                charEntry(winId, winP->mesRectX+winP->mesX, winP->mesRectY+winP->mesY, c, color);
+            }
+            winP->mesX += charW;
+            winP->messData++;
+        }
+    }
+}
+
+static BOOL HuWinCR(HUWIN *winP)
+{
+    if(winP->mesY+48 > winP->mesRectH) {
+        winP->mesY = 0;
+        winP->mesX = 0;
+        return TRUE;
+    } else {
+        winP->mesY += winP->charPadY+24;
+        winP->mesX = 0;
+        return FALSE;
+    }
+}
+
+static void _HuWinHomeClear(HUWIN *winP)
+{
+    s16 i;
+
+    winP->charEntryNum = 0;
+    winP->mesY = winP->mesX = 0;
+    winP->choiceNum = 0;
+    HuWinSpcFontClear(winP);
+    winP->attr &= ~(HUWIN_ATTR_TEXTDISABLE|HUWIN_ATTR_CHOICE);
+    for(i=0; i<HUWIN_CHOICE_MAX; i++) {
+        winP->choiceData[i].stat = 0;
+    }
+}
+
+void HuWinHomeClear(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    _HuWinHomeClear(winP);
+    for(i=0; i<HUWIN_CHOICE_MAX; i++) {
+        winP->choiceDisable[i] = FALSE;
+    }
+    winP->stat = HUWIN_STAT_NONE;
+    winP->attr &= ~(HUWIN_ATTR_SETCOLOR|HUWIN_ATTR_OUTLINE);
+    winP->messSp = 0;
+}
+
+void HuWinKeyWaitEntry(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    if(winP->attr & HUWIN_ATTR_SKIP_KEYWAIT) {
+        winP->stat = HUWIN_STAT_NONE;
+    } else {
+        winP->stat = HUWIN_STAT_KEYWAIT;
+        winP->keyWaitSprNo = HuWinSpcFontEntry(winP, 19, winP->mesRectW-20, winP->mesRectH-24);
+    }
+}
+
+static void HuWinKeyWait(HUWINID winId)
+{
+    HUWIN *winP = &winData[winId];
+
+    if(winP->pushKey & HuWinActivePadGet(winP)) {
+        winP->activePadKey = HuWinActivePadGet(winP);
+        winP->stat = HUWIN_STAT_DRAWMES;
+        HuAudFXPlay(MSM_SE_CMN_25);
+        HuWinSprKill(winId, winP->keyWaitSprNo);
+        if(winP->attr & HUWIN_ATTR_KEYWAIT_CLEAR) {
+            _HuWinHomeClear(winP);
+        }
+        winP->attr &= ~HUWIN_ATTR_KEYWAIT_CLEAR;
+    }
+}
+
+static s16 HuWinSpcFontEntry(HUWIN *winP, s16 entry, s16 x, s16 y)
+{
+    HUSPRGRP *sprGrpP = &HuSprGrpData[winP->grpId];
+    HUSPRID sprId;
+    s16 i;
+    ANIMDATA *anim;
+
+    for(i=HUWIN_SPCFONT_BEGIN; i<HUWIN_SPCFONT_END; i++) {
+        if(winP->sprId[i] == HUSPR_NONE) {
+            anim = *spcFontTbl[entry].animP;
+            winP->sprId[i] = sprId = HuSprCreate(anim, winP->prio-1, spcFontTbl[entry].animBank);
+            HuSprGrpMemberSet(winP->grpId, i, sprId);
+            HuSprPosSet(winP->grpId, i, (x+spcFontTbl[entry].centerX)-(winP->winW/2), (y+spcFontTbl[entry].centerY)-(winP->winH/2));
+            break;
+        }
+    }
+    HuSprGrpDrawNoSet(winP->grpId, winP->drawNo);
+    return i;
+}
+
+static void HuWinSpcFontPosSet(HUWIN *winP, s16 sprNo, s16 x, s16 y)
+{
+    HUSPRGRP *sprGrpP = &HuSprGrpData[winP->grpId];
+    HuSprPosSet(winP->grpId, sprNo, x-(winP->winW/2), y-(winP->winH/2));
+}
+
+static void HuWinSpcFontClear(HUWIN *winP)
+{
+    s16 i;
+
+    for(i=HUWIN_SPCFONT_BEGIN; i<HUWIN_SPCFONT_END; i++) {
+        if(winP->sprId[i] != HUSPR_NONE) {
+            HuSprGrpMemberKill(winP->grpId, i);
+            winP->sprId[i] = HUSPR_NONE;
+        }
+    }
+}
+
+#define WIN_CHOICEDIR_NONE -1
+#define WIN_CHOICEDIR_LEFT 0
+#define WIN_CHOICEDIR_UP 1
+#define WIN_CHOICEDIR_RIGHT 2
+#define WIN_CHOICEDIR_DOWN 3
+#define WIN_CHOICE_DIST_INVALID 100000.0f
+
+static void HuWinChoice(HUWIN *winP) {
+    WINCHOICE *choiceP;
+    float choiceDist;
+    float minChoiceDist;
+    s16 choiceDistY;
+    s16 key;
+    s16 choiceCurrX;
+    s16 choiceCurrY;
+    s16 choiceCurr;
+    s16 choiceNum;
+    s16 choiceDistX;
+    s16 dir;
+    s16 choiceY;
+    s16 choice;
+    s16 i;
+
+    choiceCurr = winP->choice;
+    choice = choiceCurr;
+    dir = WIN_CHOICEDIR_NONE;
+    key = HuWinActivePadGet(winP);
+    if(key & PAD_BUTTON_LEFT) {
+        dir = WIN_CHOICEDIR_LEFT;
+    }
+    if(key & PAD_BUTTON_RIGHT) {
+        dir = WIN_CHOICEDIR_RIGHT;
+    }
+    if(key & PAD_BUTTON_UP) {
+        dir = WIN_CHOICEDIR_UP;
+    }
+    if(key & PAD_BUTTON_DOWN) {
+        dir = WIN_CHOICEDIR_DOWN;
+    }
+    choiceCurrX = winP->choiceData[choiceCurr].x;
+    choiceCurrY = winP->choiceData[choiceCurr].y;
+    minChoiceDist = WIN_CHOICE_DIST_INVALID;
+    choiceDist = minChoiceDist;
+    choiceNum = winP->choiceNum;
+    switch(dir) {
+        case WIN_CHOICEDIR_LEFT:
+            for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y == choiceCurrY && choiceP->x < choiceCurrX) {
+                    break;
+                }
+            }
+            if(i != choiceNum) {
+                for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                    if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y == choiceCurrY && choiceP->x < choiceCurrX && choiceDist > choiceCurrX - choiceP->x) {
+                        choiceDist = choiceCurrX - choiceP->x;
+                        choice = i;
+                    }
+                }
+            }
+            break;
+        case WIN_CHOICEDIR_UP:
+            for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y < choiceCurrY) {
+                    break;
+                }
+            }
+            if(i != choiceNum) {
+                for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                    if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y < choiceCurrY) {
+                        choiceDistY = choiceCurrY - choiceP->y;
+                        if(choiceDistY <= choiceDist) {
+                            if(choiceDistY < choiceDist) {
+                                minChoiceDist = WIN_CHOICE_DIST_INVALID;
+                            }
+                            choiceDistX = choiceCurrX - choiceP->x;
+                            choiceDistX = choiceDistX * choiceDistX;
+                            if(choiceDistX < minChoiceDist) {
+                                choiceDist = choiceDistY;
+                                minChoiceDist = choiceDistX;
+                                choice = i;
+                            }
+                        }
+                    }
+                }
+            } else {
+                choiceY = -1000;
+                for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                    if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y > choiceY) {
+                        choiceY = choiceP->y;
+                    }
+                }
+                if(choiceY != choiceCurrY) {
+                    minChoiceDist = WIN_CHOICE_DIST_INVALID;
+                    for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                        if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y == choiceY) {
+                            choiceDistX = choiceCurrX - choiceP->x;
+                            choiceDistX = choiceDistX * choiceDistX;
+                            if(choiceDistX < minChoiceDist) {
+                                minChoiceDist = choiceDistX;
+                                choice = i;
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+            
+        case WIN_CHOICEDIR_RIGHT:
+            for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y == choiceCurrY && choiceP->x > choiceCurrX) {
+                    break;
+                }
+            }
+            if(i != choiceNum) {
+                for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                    if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y == choiceCurrY && choiceP->x > choiceCurrX && choiceDist > choiceP->x - choiceCurrX) {
+                        choiceDist = choiceP->x - choiceCurrX;
+                        choice = i;
+                    }
+                }
+            }
+            break;
+            
+        case WIN_CHOICEDIR_DOWN:
+            for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y > choiceCurrY) {
+                    break;
+                }
+            }
+            if(i != choiceNum) {
+                for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                    if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y > choiceCurrY) {
+                        choiceDistY = choiceP->y - choiceCurrY;
+                        if(choiceDistY <= choiceDist) {
+                            if(choiceDistY < choiceDist) {
+                                minChoiceDist = WIN_CHOICE_DIST_INVALID;
+                            }
+                            choiceDistX = choiceCurrX - choiceP->x;
+                            choiceDistX = choiceDistX * choiceDistX;
+                            if(choiceDistX < minChoiceDist) {
+                                choiceDist = choiceDistY;
+                                minChoiceDist = choiceDistX;
+                                choice = i;
+                            }
+                        }
+                    }
+                }
+            } else {
+                choiceY = 1000;
+                for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                    if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y < choiceY) {
+                        choiceY = choiceP->y;
+                    }
+                }
+                if(choiceY != choiceCurrY) {
+                    minChoiceDist = WIN_CHOICE_DIST_INVALID;
+                    for(i=0, choiceP=winP->choiceData; i<choiceNum; i++, choiceP++) {
+                        if(i != choiceCurr && !(choiceP->stat & 1) && choiceP->y == choiceY) {
+                            choiceDistX = choiceCurrX - choiceP->x;
+                            choiceDistX = choiceDistX * choiceDistX;
+                            if(choiceDistX < minChoiceDist) {
+                                minChoiceDist = choiceDistX;
+                                choice = i;
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+    }
+    if(winP->choice != choice) {
+        winP->choice = choice;
+        HuAudFXPlay(0);
+    } else if(key & PAD_BUTTON_A) {
+        if(winP->choiceEndSe >= 0) {
+            HuAudFXPlay(winP->choiceEndSe);
+        }
+        winP->activePadKey = key;
+        winP->stat = 0;
+    } else if((key & PAD_BUTTON_B) && !(winP->attr & HUWIN_ATTR_NOCANCEL)) {
+        HuAudFXPlay(3);
+        (void)key;
+        winP->choice = -1;
+        winP->stat = 0;
+    }
+    HuWinSpcFontPosSet(winP, winP->cursorSprNo, winP->choiceData[choice].x+spcFontTbl[20].centerX, winP->choiceData[choice].y+spcFontTbl[20].centerY);
+}
+
+#undef WIN_CHOICEDIR_NONE
+#undef WIN_CHOICEDIR_LEFT
+#undef WIN_CHOICEDIR_UP
+#undef WIN_CHOICEDIR_RIGHT
+#undef WIN_CHOICEDIR_DOWN
+#undef WIN_CHOICE_DIST_INVALID 
+
+static u32 HuWinActivePadGet(HUWIN *winP)
+{
+    s32 key;
+    u32 i;
+
+    key = 0;
+    for(i=0; i<GW_PLAYER_MAX; i++) {
+        if(winP->padMask & (1 << i)) {
+            key |= winKey[i];
+        }
+    }
+    return key;
+}
+
+static u32 HuWinActiveKeyGetX(HUWIN *winP)
+{
+    u32 btn;
+    u32 i;
+    u32 j;
+    u8 padMask;
+
+    btn = 0;
+    padMask = (winP->padMask & ~winP->disablePlayer);
+    for(i=0; i<GW_PLAYER_MAX; i++) {
+        if(padMask & (1 << i)) {
+            for(j=0; j<GW_PLAYER_MAX; j++) {
+                if(i == GwPlayerConf[j].padNo) {
+                    break;
+                }
+            }
+            if(j != GW_PLAYER_MAX && GwPlayerConf[j].type == GW_TYPE_MAN) {
+                btn |= HuPadBtn[GwPlayerConf[j].padNo];
+            }
+        }
+    }
+    return btn;
+}
+
+void HuWinPosSet(HUWINID winId, float posX, float posY)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    if(posX == HUWIN_POS_CENTER) {
+        winP->pos.x = (HU_DISP_WIDTH-winP->winW)/2;
+    } else {
+        winP->pos.x = posX;
+    }
+    if(posY == HUWIN_POS_CENTER) {
+        winP->pos.y = (HU_DISP_HEIGHT-winP->winH)/2;
+    } else {
+        winP->pos.y = posY;
+    }
+    HuSprGrpPosSet(winP->grpId, winP->pos.x, winP->pos.y);
+}
+
+void HuWinScaleSet(HUWINID winId, float scaleX, float scaleY)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->scale.x = scaleX;
+    winP->scale.y = scaleY;
+    HuSprGrpScaleSet(winP->grpId, scaleX, scaleY);
+}
+
+void HuWinZRotSet(HUWINID winId, float zRot)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->zRot = zRot;
+    HuSprGrpZRotSet(winP->grpId, zRot);
+}
+
+void HuWinCenterPosSet(HUWINID winId, float centerX, float centerY)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HuSprGrpCenterSet(winP->grpId, (winP->winW/2.0f)-centerX, (winP->winH/2.0f)-centerY);
+}
+
+void HuWinDrawNoSet(HUWINID winId, s16 drawNo)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->drawNo = drawNo;
+    HuSprGrpDrawNoSet(winP->grpId, winP->drawNo);
+}
+
+void HuWinScissorSet(HUWINID winId, s16 x, s16 y, s16 w, s16 h)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HuSprGrpScissorSet(winP->grpId, x, y, w, h);
+}
+
+void HuWinPriSet(HUWINID winId, s16 prio)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    HuSprPriSet(winP->grpId, 0, prio);
+    HuSprPriSet(winP->grpId, 1, prio);
+    HuSprPriSet(winP->grpId, 2, prio);
+    for(i=HUWIN_SPR_BEGIN; i<HUWIN_SPR_MAX; i++) {
+        if(winP->sprId[i] != HUSPR_NONE) {
+            HuSprPriSet(winP->grpId, i, prio-1);
+        }
+    }
+    winP->prio = prio;
+}
+
+void HuWinAttrSet(HUWINID winId, u32 attr)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->attr |= attr;
+}
+
+void HuWinAttrReset(HUWINID winId, u32 attr)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->attr &= ~attr;
+}
+
+s16 HuWinStatGet(HUWINID winId)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    return winP->stat;
+}
+
+void HuWinMesColSet(HUWINID winId, u8 mesCol)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->mesCol = mesCol;
+    winP->attr |= HUWIN_ATTR_SETCOLOR;
+}
+
+void HuWinMesPalSet(HUWINID winId, u8 mesCol, u8 r, u8 g, u8 b)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->mesPal[mesCol][0] = r;
+    winP->mesPal[mesCol][1] = g;
+    winP->mesPal[mesCol][2] = b;
+}
+
+void HuWinBGTPLvlSet(HUWINID winId, float tpLvl)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HuSprTPLvlSet(winP->grpId, 0, tpLvl);
+    HuSprTPLvlSet(winP->grpId, 1, tpLvl);
+}
+
+void HuWinBGColSet(HUWINID winId, GXColor *bgCol)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HuSprColorSet(winP->grpId, 0, bgCol->r, bgCol->g, bgCol->b);
+}
+
+void HuWinMesSpeedSet(HUWINID winId, s16 mesSpeed)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->mesSpeed = mesSpeed;
+}
+
+void HuWinMesRead(void)
+{
+    void *buf;
+    char *path;
+    u8 dataNo;
+    
+    dataNo = (newMessDataF) ? 0 : 1;
+#ifdef TARGET_PC
+    mp5_msgfix_reset();
+#endif
+    if(messDataPtr) {
+        HuMemDirectFree(messDataPtr);
+    }
+    if(LanguageNo == HUWIN_LANG_JAPAN) {
+        path = mesDataTbl[dataNo];
+    } else {
+        path = mesDataTbl[dataNo+2];
+    }
+    buf = HuDvdDataRead(path);
+    messDataPtr = HuMemDirectMalloc(HEAP_HEAP, DirDataSize);
+    memcpy(messDataPtr, buf, DirDataSize);
+    HuMemDirectFree(buf);
+}
+
+void HuWinMesSet(HUWINID winId, u32 messNum)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 messW;
+    winP->stat = HUWIN_STAT_DRAWMES;
+#ifdef TARGET_PC
+    if(!MESS_IS_PTR(messNum)) {
+#else
+    if(!(messNum & 0x80000000)) {
+#endif
+        if(!messDataPtr) {
+            OSReport("Error: No Message\n");
+            return;
+        }
+#ifdef TARGET_PC
+        winP->portPageF = FALSE;
+#endif
+        winP->messData = HuWinMesPtrGet(messNum);
+        if(!winP->messData) {
+            OSReport("Error: No Message data\n");
+        }
+    } else {
+#ifdef TARGET_PC
+        if(winP->portPageF != WIN_PAGE_MARK) {
+            winP->portPageF = winP->prio == 0;     /* text built in memory, in front of all: a page of the port (Settings, Online, lobby) */
+        }
+#endif
+        winP->messData = (void *)messNum;
+    }
+    _HuWinHomeClear(winP);
+    if(winP->attr & HUWIN_ATTR_ALIGN_CENTER) {
+        messW = GetMesMaxSizeSub2(winP, winP->messData);
+        winP->mesX = (winP->mesRectW - messW) / 2;
+    } else if(winP->attr & HUWIN_ATTR_ALIGN_RIGHT) {
+        messW = GetMesMaxSizeSub2(winP, winP->messData);
+        winP->mesX = winP->mesRectW - messW;
+    }
+    if(!(winP->attr & HUWIN_ATTR_SETCOLOR)) {
+        winP->mesCol = HUWIN_MESCOL_WHITE;
+    }
+}
+
+void HuWinInsertMesSet(HUWINID winId, u32 messNum, s16 insertMesNo)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 messW;
+#ifdef TARGET_PC
+    if(!MESS_IS_PTR(messNum)) {
+#else
+    if(!(messNum & 0x80000000)) {
+#endif
+        if(!messDataPtr) {
+            OSReport("Error: No Message\n");
+            return;
+        }
+        winP->messDataInsert[insertMesNo] = HuWinMesPtrGet(messNum);
+        if(!winP->messDataInsert[insertMesNo]) {
+            OSReport("Error: No Message data\n");
+        }
+    } else {
+        winP->messDataInsert[insertMesNo] = (void *)messNum;
+    }
+}
+
+s16 HuWinChoiceSet(HUWINID winId, s16 choiceNo)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    winP->attr |= HUWIN_ATTR_CHOICEON;
+    while(winP->stat != HUWIN_STAT_NONE) {
+        HuPrcVSleep();
+    }
+    if(choiceNo != -1) {
+        while(choiceNo < winP->choiceNum) {
+            if(!(winP->choiceData[choiceNo].stat & 0x1)) {
+                break;
+            }
+            choiceNo++;
+        }
+        if(choiceNo == winP->choiceNum) {
+            for(choiceNo=0; choiceNo<winP->choiceNum; choiceNo++) {
+                if(!(winP->choiceData[choiceNo].stat & 0x1)) {
+                    break;
+                }
+            }
+            if(choiceNo == winP->choiceNum) {
+                return -1;
+            }
+        }
+        winP->choice = choiceNo;
+    } else {
+        if(winP->choice >= winP->choiceNum) {
+            return -1;
+        }
+    }
+    winP->cursorSprNo = HuWinSpcFontEntry(winP, 20, winP->choiceData[winP->choice].x, winP->choiceData[winP->choice].y);
+    winP->stat = HUWIN_STAT_CHOICE;
+    return 0;
+}
+
+s16 HuWinChoiceGet(HUWINID winId, s16 choiceNo)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    s16 result = HuWinChoiceSet(winId, choiceNo);
+    if(result != 0) {
+        return result;
+    }
+    while(winP->stat != HUWIN_STAT_NONE) {
+        HuPrcVSleep();
+    }
+    return winP->choice;
+}
+
+s16 HuWinChoiceNumGet(HUWINID winId)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    return winP->choiceNum;
+}
+
+void HuWinChoiceDisable(HUWINID winId, s16 choiceNo)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->choiceDisable[choiceNo] = TRUE;
+}
+
+s16 HuWinChoiceNowGet(HUWINID winId)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    if(winP->stat == HUWIN_STAT_CHOICE) {
+        return winP->choice;
+    } else {
+        return -1;
+    }
+}
+
+void HuWinMesWait(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    while(winP->stat != HUWIN_STAT_NONE) {
+        HuPrcVSleep();
+    }
+}
+
+s16 HuWinAnimSet(HUWINID winId, ANIMDATA *anim, s16 animBank, float posX, float posY)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    HUSPRID sprId = HuSprCreate(anim, winP->prio-1, animBank);
+    return HuWinSprSet(winId, sprId, posX, posY);
+}
+
+s16 HuWinSprSet(HUWINID winId, HUSPRID sprId, float posX, float posY)
+{
+    WIN_GUARD(winId, 0)
+    HUWIN *winP = &winData[winId];
+    HUSPRGRP *sprGrpP = &HuSprGrpData[winP->grpId];
+    s16 i;
+    for(i=HUWIN_SPR_BEGIN; i<=HUWIN_SPR_END; i++){ 
+        if(winP->sprId[i] == HUSPR_NONE) {
+            winP->sprId[i] = sprId;
+            HuSprGrpMemberSet(winP->grpId, i, sprId);
+            HuSprPosSet(winP->grpId, i, posX-sprGrpP->center.x, posY-sprGrpP->center.y);
+            break;
+        }
+    }
+    return i;
+}
+
+void HuWinSprPosSet(HUWINID winId, s16 sprNo, float posX, float posY)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HUSPRGRP *sprGrpP = &HuSprGrpData[winP->grpId];
+    HuSprPosSet(winP->grpId, sprNo, posX-sprGrpP->center.x, posY-sprGrpP->center.y);
+
+}
+
+void HuWinSprPriSet(HUWINID winId, s16 sprNo, s16 prio)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HUSPRGRP *sprGrpP = &HuSprGrpData[winP->grpId];
+    HuSprPriSet(winP->grpId, sprNo, prio);
+}
+
+HUSPRID HuWinSprIDGet(HUWINID winId, s16 sprNo)
+{
+    ID_GUARD(ID_IN(sprNo, HUWIN_SPR_MAX), sprNo, -1)
+    WIN_GUARD(winId, -1)
+    HUWIN *winP = &winData[winId];
+    return winP->sprId[sprNo];
+}
+
+void HuWinSprKill(HUWINID winId, s16 sprNo)
+{
+    ID_GUARD(ID_IN(sprNo, HUWIN_SPR_MAX), sprNo, )
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    HuSprGrpMemberKill(winP->grpId, sprNo);
+    winP->sprId[sprNo] = HUSPR_NONE;
+}
+
+void HuWinDispOff(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    for(i=0; i<HUWIN_SPR_MAX; i++) {
+        if(winP->sprId[i] != HUSPR_NONE) {
+            HuSprDispOff(winP->grpId, i);
+        }
+    }
+    winP->attr |= HUWIN_ATTR_DISPOFF;
+}
+
+void HuWinDispOn(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    for(i=0; i<HUWIN_SPR_MAX; i++) {
+        if(winP->sprId[i] != HUSPR_NONE) {
+            HuSprDispOn(winP->grpId, i);
+        }
+    }
+    winP->attr &= ~HUWIN_ATTR_DISPOFF;
+}
+
+void HuWinComKeyWait(s32 keyP1, s32 keyP2, s32 keyP3, s32 keyP4, s16 time)
+{
+    _HuWinComKeySet((keyP1 == HUWIN_COMKEY_NONE) ? HUWIN_COMKEY_NONE : 0, 
+        (keyP2 == HUWIN_COMKEY_NONE) ? HUWIN_COMKEY_NONE : 0,
+        (keyP3 == HUWIN_COMKEY_NONE) ? HUWIN_COMKEY_NONE : 0,
+        (keyP4 == HUWIN_COMKEY_NONE) ? HUWIN_COMKEY_NONE : 0,
+        time);
+    _HuWinComKeySet(keyP1, keyP2, keyP3, keyP4, 1);
+}
+
+void HuWinComKeySet(s32 keyP1, s32 keyP2, s32 keyP3, s32 keyP4)
+{
+    _HuWinComKeySet(keyP1, keyP2, keyP3, keyP4, 1);
+}
+
+void _HuWinComKeySet(s32 keyP1, s32 keyP2, s32 keyP3, s32 keyP4, s16 time)
+{
+    winComKeyBuf[comKeyIdx].key[0] = keyP1;
+    winComKeyBuf[comKeyIdx].key[1] = keyP2;
+    winComKeyBuf[comKeyIdx].key[2] = keyP3;
+    winComKeyBuf[comKeyIdx].key[3] = keyP4;
+    winComKeyBuf[comKeyIdx].time = time;
+    comKeyIdx++;
+    comKeyIdx &= 0xFF;
+}
+
+void HuWinComKeyGet(HUWINID winId, u32 *key)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    if(comKeyIdx == comKeyIdxNow) {
+        for(i=0; i<GW_PLAYER_MAX; i++) {
+            if(!(winP->disablePlayer & (1 << i))) {
+                key[i] = HuPadDStkRep[i]|HuPadBtnDown[i];
+            } else {
+                key[i] = 0;
+            }
+        }
+    } else {
+        for(i=0; i<GW_PLAYER_MAX; i++) {
+            key[i] = winComKeyBuf[comKeyIdxNow].key[i];
+            if(key[i] == HUWIN_COMKEY_NONE) {
+                if(!(winP->disablePlayer & (1 << i))) {
+                    key[i] = HuPadDStkRep[i]|HuPadBtnDown[i];
+                } else {
+                    key[i] = 0;
+                }
+            }
+        }
+        winComKeyBuf[comKeyIdxNow].time--;
+        if(winComKeyBuf[comKeyIdxNow].time <= 0) {
+            comKeyIdxNow++;
+            comKeyIdxNow &= 0xFF;
+        }
+    }
+}
+
+
+void HuWinComKeyReset(void)
+{
+    comKeyIdx = comKeyIdxNow = 0;
+}
+
+void HuWinMesMaxSizeGet(s16 messCnt, HuVec2f *maxSize, ...)
+{
+    s16 i;
+    va_list vaList;
+    winInsertF = FALSE;
+    va_start(vaList, maxSize);
+    winMaxWidth = winMaxHeight = 0;
+    for(i=0; i<messCnt; i++) {
+        u32 messNum = va_arg(vaList, u32);
+        GetMesMaxSizeSub(messNum);
+    }
+    for(i=0; i<HUWIN_INSERTMES_MAX; i++) {
+        mesWInsert[i] = 0;
+    }
+    winTabSize = 24;
+    cancelCRF = FALSE;
+    maxSize->x = (winMaxWidth+31)&0xFFF0;
+    maxSize->y = winMaxHeight+16;
+    va_end(vaList);
+}
+
+void HuWinInsertMesSizeGet(u32 messNum, s16 insertMesNo)
+{
+    winInsertF = TRUE;
+    winMaxWidth = winMaxHeight = 0;
+    GetMesMaxSizeSub(messNum);
+    mesWInsert[insertMesNo] = winMaxWidth;
+}
+
+void HuWinMesSizeCancelCRSet(s32 cancelCR)
+{
+    cancelCRF = cancelCR;
+}
+
+void HuWinMesMaxSizeBetGet(HuVec2f *maxSize, u32 messStart, u32 messEnd)
+{
+    u32 i;
+    if(messEnd < messStart) {
+        maxSize->x = maxSize->y = 100;
+        return;
+    }
+    winInsertF = FALSE;
+    winMaxWidth = winMaxHeight = 0;
+    for(i=messStart; i<=messEnd; i++) {
+        GetMesMaxSizeSub(i);
+    }
+    for(i=0; i<HUWIN_INSERTMES_MAX; i++) {
+        mesWInsert[i] = 0;
+    }
+    winTabSize = 24;
+    cancelCRF = FALSE;
+    maxSize->x = (winMaxWidth+31)&0xFFF0;
+    maxSize->y = winMaxHeight+16;
+}
+
+static void GetMesMaxSizeSub(u32 messNum)
+{
+    s16 winHeight;
+    s16 winWidth;
+    s16 charW;
+    s16 charH;
+    char *messData;
+    char *messDataOrig = NULL;
+    BOOL crF = FALSE;
+    s16 messDataF;
+    
+#ifdef TARGET_PC
+    if(MESS_IS_PTR(messNum)) {
+#else
+    if(messNum > 0x80000000) {
+#endif
+        messDataF = FALSE;
+        messData = (char *)messNum;
+    } else {
+        messDataF = TRUE;
+        messData = messDataOrig = HuWinMesPtrGet(messNum);
+    }
+    winHeight = 26;
+    winWidth = 0;
+    while(messData[0] != 0) {
+        charH = 0;
+        charW = fontWidthP[messData[0]]+1;
+        switch(messData[0]) {
+            case 16:
+            case 27:
+            case 32:
+                break;
+
+            case 30:
+                messData++;
+                charW = 0;
+                break;
+                
+            case 10:
+                if(crF) {
+                    if(cancelCRF == FALSE) {
+                        if(winMaxWidth < winWidth) {
+                            winMaxWidth = winWidth;
+                        }
+                        winWidth = charW = 0;
+                        if(messData[1] != 0) {
+                            charH = 26;
+                        }
+                    } else {
+                        charW = fontWidthP[16] + 1;
+                    }
+                }
+                break;
+            case 255:
+                winWidth += charW;
+                /* fallthrough */
+            case 11:
+                crF = 0;
+                if(winInsertF == FALSE) {
+                    if(winMaxWidth < winWidth) {
+                        winMaxWidth = winWidth;
+                    }
+                    if(winMaxHeight < winHeight) {
+                        winMaxHeight = winHeight;
+                    }
+                    winHeight = 26;
+                    charH = 0;
+                    winWidth = charW = 0;
+                }
+                break;
+                
+            case 28:
+                messData++;
+                /* fallthrough */
+            case 15:
+            case 29:
+                charW = 0;
+                break;
+                
+            case 12:
+                charW = winTabSize*((winWidth+winTabSize)/winTabSize)-winWidth;
+                break;
+                
+            case 14:
+                messData++;
+                charW = MESS_ARG_OK(messData[0], SPCFONT_MAX) ? spcFontTbl[messData[0]-1].w+1 : 0;
+                break;
+                
+            case 31:
+                messData++;
+                charW = MESS_ARG_OK(messData[0], HUWIN_INSERTMES_MAX) ? mesWInsert[messData[0]-1] : 0;
+                break;
+        }
+        if((messData[0] != 255 && messData[0] >= 32) || messData[0] == 16) {
+            crF = 1;
+        }
+        winWidth += charW;
+        winHeight += charH;
+#ifdef TARGET_PC
+        if(messData[0] == 0) {
+            break;
+        }
+#endif
+        messData++;
+    }
+    if(winMaxWidth < winWidth) {
+        winMaxWidth = winWidth;
+    }
+    if(winMaxHeight < winHeight) {
+        winMaxHeight = winHeight;
+    }
+}
+
+static s32 GetMesMaxSizeSub2(HUWIN *winP, void *data)
+{
+    s16 i;
+    char *messDataOrig = NULL;
+    u8 messEnd;
+    s16 winHeight;
+    s16 winWidth;
+    s16 charW;
+    s16 charH;
+    char *messData;
+    BOOL crF = FALSE;
+    
+    
+    for(i=0; i<HUWIN_INSERTMES_MAX; i++) {
+        if(winP->messDataInsert[i]) {
+            HuWinInsertMesSizeGet((u32)winP->messDataInsert[i], i);
+        }
+    }
+    messData = data;
+    winHeight = 26;
+    winWidth = 0;
+    messEnd = FALSE;
+    while(messData[0] != 0 && !messEnd) {
+        charH = 0;
+        charW = fontWidthP[messData[0]]+1;
+        switch(messData[0]) {
+            case 16:
+            case 32:
+                break;
+                
+            case 10:
+                if(crF && !(winP->attr & 0x100)) {
+                    charW = 0;
+                    messEnd = TRUE;
+                }
+                break;
+                
+            case 255:
+                charW = 0;
+                messEnd = TRUE;
+                break;
+                
+            case 11:
+                crF = 0;
+                winHeight = 26;
+                charH = 0;
+                winWidth = charW = 0;
+                break;
+                
+            case 28:
+            case 30:
+                messData++;
+                /* fallthrough */
+            case 15:
+            case 29:
+                charW = 0;
+                break;
+                
+            case 12:
+                charW = winTabSize*((winWidth+winTabSize)/winTabSize)-winWidth;
+                break;
+                
+            case 14:
+                messData++;
+                charW = MESS_ARG_OK(messData[0], SPCFONT_MAX) ? spcFontTbl[messData[0]-1].w+1 : 0;
+                break;
+                
+            case 31:
+                messData++;
+                charW = MESS_ARG_OK(messData[0], HUWIN_INSERTMES_MAX) ? mesWInsert[messData[0]-1] : 0;
+                break;
+        }
+        if((messData[0] != 255 && messData[0] >= 32) || messData[0] == 16) {
+            crF = 1;
+        }
+        winWidth += charW;
+        winHeight += charH;
+#ifdef TARGET_PC
+        if(messData[0] == 0) {
+            break;
+        }
+#endif
+        messData++;
+    }
+    return winWidth;
+}
+
+s16 HuWinKeyWaitNumGet(u32 messNum)
+{
+    s16 waitNum;
+    char *messData;
+#ifdef TARGET_PC
+    if(MESS_IS_PTR(messNum)) {
+#else
+    if(messNum > 0x80000000) {
+#endif
+        messData = (char *)messNum;
+    } else {
+        messData = HuWinMesPtrGet(messNum);
+    }
+    for(waitNum=0; messData[0]; messData++) {
+        if(*messData == 255) {
+            waitNum++;
+        }
+    }
+    return waitNum;
+}
+
+void HuWinPushKeySet(HUWINID winId, s16 pushKey)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->pushKey = pushKey;
+}
+
+void HuWinDisablePlayerSet(HUWINID winId, u8 playerBit)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->disablePlayer |= playerBit;
+}
+
+void HuWinDisablePlayerReset(HUWINID winId, u8 playerBit)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    winP->disablePlayer &= ~playerBit;
+}
+
+static unsigned int speakerFileTbl[] = {
+    WIN_ANM_talkChorl,
+    WIN_ANM_talkNerl,
+    WIN_ANM_talkTerl,
+    WIN_ANM_talkNirl,
+    WIN_ANM_talkHarl,
+    WIN_ANM_talkMarl,
+    WIN_ANM_talkDarl,
+    WIN_ANM_talkKoopa,
+    WIN_ANM_talkKuribo,
+    WIN_ANM_talkHeyho,
+    WIN_ANM_talkNoko2,
+    WIN_ANM_talkJugem,
+    WIN_ANM_talkWan2,
+    WIN_ANM_talkUkki,
+    WIN_ANM_talkPata2,
+    WIN_ANM_talkHanachan,
+    WIN_ANM_talkHanachan2,
+    WIN_ANM_talkKamekku,
+    WIN_ANM_talkKokamekku,
+    WIN_ANM_talkChoro,
+    WIN_ANM_talkCapMachine,
+    WIN_ANM_talkPuku2,
+    WIN_ANM_talkBattan,
+    WIN_ANM_talkDossun
+};
+
+HUWINID HuWinExCreate(float x, float y, s16 w, s16 h, s16 speakerNo)
+{
+    return HuWinExCreateFrame(x, y, w, h, speakerNo, 0);
+}
+
+HUWINID HuWinExCreateFrame(float x, float y, s16 w, s16 h, s16 speakerNo, s16 frame)
+{
+    
+    HUWINID winId;
+    HUWIN *winP;
+    if(speakerNo >= 0) {
+        h = (h < 84) ? 84 : h;
+    }
+    winId = HuWinCreate(x, y, w, h, frame);
+    WIN_GUARD(winId, -1)
+    winP = &winData[winId];
+    if(frame == 1) {
+        winP->mesColShadow = HUWIN_MESCOL_LIGHTGRAY;
+    }
+    if(speakerNo >= 0) {
+        void *data = HuAR_ARAMtoMRAMFileRead(speakerFileTbl[speakerNo], HU_MEMNUM_OVL, HEAP_MODEL);
+        ANIMDATA *anim = HuSprAnimRead(data);
+        HuWinAnimSet(winId, anim, 0, 48, 48);
+    }
+    HuWinDispOff(winId);
+    return winId;
+}
+
+void HuWinExOpen(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+    _HuWinHomeClear(winP);
+    if(winP->sprId[HUWIN_SPR_BEGIN] == HUSPR_NONE) {
+        HuSprScaleSet(winP->grpId, 0, 1.0f, 0.0f);
+        HuSprScaleSet(winP->grpId, 1, 1.0f, 0.0f);
+        HuWinDispOn(winId);
+        for(i=0; i<=10; i++) {
+            HuSprScaleSet(winP->grpId, 0, 1.0f, 1.0-(1.1*HuCos(9.0f*i)));
+            HuSprScaleSet(winP->grpId, 1, 1.0f, 1.0-(1.1*HuCos(9.0f*i)));
+            HuPrcVSleep();
+        }
+        HuSprScaleSet(winP->grpId, 0, 1.0f, 1.0f);
+        HuSprScaleSet(winP->grpId, 1, 1.0f, 1.0f);
+    } else {
+        HuSprScaleSet(winP->grpId, 0, 1.0f, 0.0f);
+        HuSprScaleSet(winP->grpId, 1, 1.0f, 0.0f);
+        HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, 0.0f);
+        HuWinDispOn(winId);
+        for(i=0; i<=20; i++) {
+            if(i <= 10) {
+                HuSprScaleSet(winP->grpId, 0, 1.0f, 1.1*(1.0-HuCos(9.0f*i)));
+                HuSprScaleSet(winP->grpId, 1, 1.0f, 1.1*(1.0-HuCos(9.0f*i)));
+            } else {
+                HuSprScaleSet(winP->grpId, 0, 1.0f, 1.0f);
+                HuSprScaleSet(winP->grpId, 1, 1.0f, 1.0f);
+            }
+            if(i > 10) {
+                s16 time = i-10;
+                HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, 1.0-(1.1*HuCos(9.0f*time)));
+            }
+            HuPrcVSleep();
+        }
+        HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, 1.0f);
+    }
+}
+
+void HuWinExClose(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+
+    _HuWinHomeClear(winP);
+    if(winP->sprId[HUWIN_SPR_BEGIN] == HUSPR_NONE) {
+        for(i=0; i<=10; i++) {
+            HuSprScaleSet(winP->grpId, 0, 1.0f, HuCos(9.0f*i));
+            HuSprScaleSet(winP->grpId, 1, 1.0f, HuCos(9.0f*i));
+            HuPrcVSleep();
+        }
+        HuWinDispOff(winId);
+    } else {
+        for(i=0; i<=15; i++) {
+            if(i <= 10) {
+                HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, HuCos(9.0f*i));
+            }
+            if(i > 5) {
+                s16 time = i-5;
+                HuSprScaleSet(winP->grpId, 0, 1.0f, HuCos(9.0f*time));
+                HuSprScaleSet(winP->grpId, 1, 1.0f, HuCos(9.0f*time));
+            }
+            HuPrcVSleep();
+        }
+        HuWinDispOff(winId);
+    }
+}
+
+void HuWinExKill(HUWINID winId)
+{
+    WIN_GUARD(winId, )
+    HuWinKill(winId);
+}
+
+void HuWinExSpeakerSet(HUWINID winId, s16 speakerNo)
+{
+    WIN_GUARD(winId, )
+    HUWIN *winP = &winData[winId];
+    s16 i;
+
+    for(i=0; i<=10; i++) {
+        HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, HuCos(9.0f*i));
+        HuPrcVSleep();
+    }
+    HuWinSprKill(winId, HUWIN_SPR_BEGIN);
+    {
+        void *data = HuAR_ARAMtoMRAMFileRead(speakerFileTbl[speakerNo], HU_MEMNUM_OVL, HEAP_MODEL);
+        ANIMDATA *anim = HuSprAnimRead(data);
+        HuWinAnimSet(winId, anim, 0, 48, 48);
+    }
+    for(i=0; i<=10; i++) {
+        HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, HuSin(9.0f*i));
+        HuPrcVSleep();
+    }
+    HuSprScaleSet(winP->grpId, HUWIN_SPR_BEGIN, 1.0f, 1.0f);
+}

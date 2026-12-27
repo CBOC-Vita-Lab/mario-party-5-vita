@@ -1,0 +1,35 @@
+# WS3: Story Mode entry (mdstorydll) screens.  storymodedll itself is a host stub (not ported yet), so the run returns to the mode select after the setup pages.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+stick 80 0 6
+wait 90
+shot y00_sel
+mash_until mdstorydll A every 40 timeout 1500
+wait 150
+shot y01
+press A
+wait 100
+shot y02
+press A
+wait 100
+shot y03
+press A
+wait 100
+shot y04
+press A
+wait 100
+shot y05
+press A
+wait 100
+shot y06
+quit

@@ -1,0 +1,2 @@
+0032-vp30-display-stride.patch
+0049-vp37-wave8-perdraw-upload-opts.patch

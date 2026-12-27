@@ -1,0 +1,40 @@
+# M0-7 multiplayer test: boot to the mode select by itself, STOP there (the harness opens the lobby, starts the party and launches Party Mode),
+# then play the party menus + board + a minigame like port/tests/party_toydream.pad.  Same script on every console (pad 0 = the console's own seat).
+log boot: skip logos, title
+wait 150
+wait 400
+mash_until fileseldll START+A every 40 timeout 3000
+log file select
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+log at the mode select: waiting for the lobby / session (no button presses)
+wait_ovl mdpartydll timeout 40000
+log party mode menus (session): mash A
+wait 200
+mash_until w01Dll A every 30 timeout 6000
+log board
+wait 400
+mash_until instDll A every 25 timeout 40000
+wait 40
+mash_until m5 START+A every 25 timeout 3000
+wait 300
+mash A every 25 for 1800
+wait_leave m5 timeout 12000
+mash_until instDll A every 25 timeout 40000
+wait 40
+mash_until m5 START+A every 25 timeout 3000
+wait 300
+mash A every 25 for 1800
+wait_leave m5 timeout 12000
+mash_until instDll A every 25 timeout 40000
+wait 40
+mash_until m5 START+A every 25 timeout 3000
+wait 300
+mash A every 25 for 1800
+wait_leave m5 timeout 12000
+mash_until instDll A every 25 timeout 40000
+wait 40
+mash_until m5 START+A every 25 timeout 3000
+wait 300
+mash A every 25 for 1800
+wait_leave m5 timeout 12000

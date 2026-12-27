@@ -1,0 +1,30 @@
+# ws6: minigame screen check: instructions (+ 2 more pages), ~5 s and ~20 s into play, then 3 later frames (save prompt / results), then quit
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl inst timeout 3000
+wait 100
+shot b0_inst
+press R
+wait 40
+shot b0_p2
+press R
+wait 40
+shot b0_p3
+press L
+press L
+wait 40
+mash_until m5 START every 25 timeout 6000
+wait 300
+shot b1_5s
+mash A every 20 for 900
+shot b2_20s
+wait 120
+shot b3_22s
+wait 300
+shot b4_27s
+wait 400
+shot b5_34s
+wait 90
+quit

@@ -1,0 +1,5 @@
+# Shader harvest: the title screen left idle so the attract movie plays (~4500 frames).
+log boot
+wait 4800
+shot movie_end
+quit

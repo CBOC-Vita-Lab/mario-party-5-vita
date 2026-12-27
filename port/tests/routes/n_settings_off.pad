@@ -1,0 +1,84 @@
+# Options > Settings: page Game, Unlock Everything back OFF, sound value one step up again, saved.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: options
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+shot wheel_options
+wait 10
+mash_until mdoptiondll A every 40 timeout 4000
+log Options: greeting until the wheel reads input
+mash_to_state optwheel any A every 90 timeout 9000
+wait 30
+shot options_wheel
+wait 10
+log Settings
+press A
+wait_state setpage 0 timeout 1200
+press R
+wait_state setpage 1 timeout 600
+wait 30
+press R
+wait_state setpage 2 timeout 600
+wait 30
+press R
+wait_state setpage 3 timeout 600
+wait 30
+press R
+wait_state setpage 4 timeout 600
+wait 30
+press R
+wait_state setpage 5 timeout 600
+wait 30
+press R
+wait_state setpage 6 timeout 600
+wait 30
+shot set_off_before
+wait 10
+press_unless unlock 0 A
+wait 60
+shot set_off_after
+wait 10
+press L
+wait_state setpage 5 timeout 600
+wait 30
+press L
+wait_state setpage 4 timeout 600
+wait 30
+press L
+wait_state setpage 3 timeout 600
+wait 30
+press L
+wait_state setpage 2 timeout 600
+wait 30
+stick 80 0 6
+wait 60
+log leave the page: B asks what to do with the changes, A saves
+press B
+wait_state setask any timeout 600
+wait 30
+shot set_save_question
+wait 10
+press A
+wait_state optwheel 1 timeout 1200
+wait 30
+shot set_saved
+wait 10
+log out of Options
+press B
+mash_to_choice NONE timeout 1200
+wait 60
+stick -80 0 6
+wait 30
+press A
+wait_ovl mdseldll timeout 2400
+log SETTINGS OFF DONE
+quit

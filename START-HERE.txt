@@ -1,0 +1,59 @@
+Mario Party 5 for PS Vita & PS TV - Version 1.0
+===============================================
+
+Thanks for downloading! This is Mario Party 5's own game code running
+natively on the Vita, in widescreen, with Vita controls and button
+prompts.
+
+
+What You Need
+-------------
+- A Vita or PS TV with custom firmware and VitaShell, with "Enable
+  Unsafe Homebrew" turned on in HENkaku Settings.
+- Your own Mario Party 5, GameCube, USA (GP5E01), as a disc image
+  (ISO, GCM, RVZ, WIA, GCZ, CISO or NKit) or an extracted folder.
+  No game files are included.
+- libshacccg.suprx in ur0:data/ (many homebrew-ready Vitas have it).
+- About 1.5 GB of free space for a plain ISO, less for RVZ.
+
+
+Install
+-------
+1. Copy Mario-Party-5-Vita.vpk to the Vita.
+2. Install it in VitaShell. Don't unzip it.
+3. Copy your disc image to ux0:data/mp5/ (any file name is fine).
+4. Start Mario Party 5 from the LiveArea.
+
+For more speed, add two free plugins: PSVshellPlus and CapUnlocker.
+The game tells you if one of them is missing, and you can play
+without them. INSTALL.md has the details, and the PS TV steps.
+
+
+Updating
+--------
+Install the new VPK over the old one. Your disc image, saves and
+settings stay put. Your save lives in ux0:data/mp5/save/; back that
+folder up now and then.
+
+
+Have Fun
+--------
+Cross confirms, Circle goes back, and the left stick or D-pad moves.
+To play with others, pick Party Mode or Mini-Game Mode and choose how
+you want to play.
+For Settings, go to Options and open the orange gear.
+The game won't start? Hold L + R while it launches for a Safe Start.
+The game froze? Hold L + R + SELECT for 3 seconds.
+
+  Full install guide:  INSTALL.md
+  Controls:            CONTROLS.md
+  Settings:            SETTINGS.md
+  Multiplayer:         MULTIPLAYER.md
+  What's new:          CHANGELOG.md
+  Known issues:        KNOWN-ISSUES.md
+  Privacy:             PRIVACY.md
+
+The full source code is in the source folder.
+
+An unofficial fan project, not affiliated with Nintendo, Hudson Soft
+or Sony.

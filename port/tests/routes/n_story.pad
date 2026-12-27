@@ -1,0 +1,31 @@
+# Story Mode: first board, its first minigame, back to the board, then play on for a while (a duel if one comes).
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: story
+stick 80 0 6
+wait 90
+shot wheel_story
+wait 10
+mash_until mdstorydll A every 40 timeout 4000
+wait 300
+shot story_menu
+auto_until w0 shots 200 timeout 30000
+log story board
+wait 200
+shot story_board
+auto_until m5 shots 300 timeout 60000
+log story minigame
+wait 200
+shot story_mg
+auto_until w0 shots 300 timeout 30000
+log back on the story board
+auto_until storyresult shots 500 timeout 36000
+shot story_end
+log STORY DONE
+quit

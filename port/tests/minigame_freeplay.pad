@@ -1,0 +1,35 @@
+# Mini-Game mode (free play): boot -> file select -> mode select -> main stick LEFT x1 (Party -> Mini-Game; the mode wheel reads the stick, not the d-pad) -> mdminiDll -> play whatever links
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+log star intro: three A presses ("Allow me to explain" / "Which one do you want to hear about?" / the menu opens), then the wheel is live
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+log select Mini-Game
+stick -80 0 6
+wait 90
+shot f01_modeselect_minigame
+mash_until mdminidll A every 40 timeout 1500
+log in mini-game mode: mash A (menus, pack/game select, play)
+wait 300
+shot f02_minigame_menu
+mash A every 25 for 1500
+shot f03_pack_select
+mash A every 25 for 1500
+shot f04_game_select
+mash A every 25 for 2500
+shot f05_instructions
+mash A every 25 for 2500
+shot f06_play
+mash A every 25 for 3000
+shot f07_play2
+mash A every 25 for 3000
+shot f08_late
+log done
+quit

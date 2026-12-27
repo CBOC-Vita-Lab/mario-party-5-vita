@@ -1,0 +1,48 @@
+# WS3: party setup pages (mdpartydll) + the minigame menu (mdminidll): a shot every 120 frames while A walks through the pages.  MP5_HOST_PRESENT=1.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+mash_until mdpartydll A every 40 timeout 2000
+wait 200
+shot p01
+wait 100
+press A
+wait 100
+shot p02
+press A
+wait 100
+shot p03
+press A
+wait 100
+shot p04
+press A
+wait 100
+shot p05
+press A
+wait 100
+shot p06
+press A
+wait 100
+shot p07
+press A
+wait 100
+shot p08
+press A
+wait 100
+shot p09
+press A
+wait 100
+shot p10
+press A
+wait 100
+shot p11
+quit

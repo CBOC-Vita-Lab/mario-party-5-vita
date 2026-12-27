@@ -1,0 +1,18 @@
+# WS3: systemdll via MP5_TEST_OVL=systemdll
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl systemdll timeout 3000
+wait 200
+shot t01_sys_a
+wait 300
+shot t02_sys_b
+press A
+wait 100
+shot t03_sys_c
+press START
+wait 100
+shot t04_sys_d
+quit

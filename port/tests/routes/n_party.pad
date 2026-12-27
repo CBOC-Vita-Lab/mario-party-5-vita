@@ -1,0 +1,23 @@
+# A whole party: setup, board (MP5_TEST_BOARD), MP5_TEST_TURNS turns with minigames, results, bonus stars, back to the mode select.
+# MP5_TEST_CHARS=a,b,c,d picks the four characters.  Pictures: MP5_PAD_SHOTS=1.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+wait 100
+mash_until mdpartydll A every 40 timeout 2400
+wait 200
+shot party_setup
+mash_until w0 A every 30 timeout 9000
+log board
+auto_until partyresult shots 200 timeout 250000
+log party results
+wait 300
+shot results_a
+auto_until mdseldll shots 500 timeout 40000
+wait 300
+shot menu_again
+log PARTY DONE
+quit

@@ -1,0 +1,76 @@
+# V2c: GameCube-hardware imagery check. Party Mode, 1 human + 3 CPU (cube_icon on the player-select screens), then the board pause menu
+# (controller / vibration / save pages).  Run:  MP5_NO_VITA_GCART=1 ... (before) and without (after) with --shots DIR; see port/reports/v2c-gcart.md
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+mash_until mdpartydll A every 40 timeout 2000
+log party menus: a shot every 60 frames while mashing A
+mash A every 40 for 60
+shot p01
+mash A every 40 for 60
+shot p02
+mash A every 40 for 60
+shot p03
+mash A every 40 for 60
+shot p04
+mash A every 40 for 60
+shot p05
+mash A every 40 for 60
+shot p06
+mash A every 40 for 60
+shot p07
+mash A every 40 for 60
+shot p08
+mash A every 40 for 60
+shot p09
+mash A every 40 for 60
+shot p10
+mash A every 40 for 60
+shot p11
+mash A every 40 for 60
+shot p12
+mash A every 40 for 60
+shot p13
+mash A every 40 for 60
+shot p14
+mash A every 40 for 60
+shot p15
+mash A every 40 for 60
+shot p16
+mash A every 40 for 60
+shot p17
+mash A every 40 for 60
+shot p18
+mash A every 40 for 60
+shot p19
+mash A every 40 for 60
+shot p20
+mash_until w01Dll A every 30 timeout 6000
+log board
+wait 300
+mash A every 25 for 3600
+shot b00_turn
+press START
+wait 100
+shot b01_pause
+press A
+wait 120
+shot b02
+press A
+wait 150
+shot b03_options
+press DOWN
+wait 30
+shot b04
+press RIGHT
+wait 30
+shot b05
+press DOWN
+wait 30
+shot b06
+press RIGHT
+wait 30
+shot b07
+log done
+quit

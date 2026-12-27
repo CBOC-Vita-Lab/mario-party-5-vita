@@ -1,0 +1,41 @@
+# WS3: mode select -> Mini-Game mode menus (mdminidll), shots while A walks through.  Mode wheel order (MdSelDll): Omake, Options, Mini-Game, Party, Story, Super Duel; stick LEFT once from Party = Mini-Game.  MP5_HOST_PRESENT=1.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+stick -80 0 6
+wait 90
+shot m00_sel
+mash_until mdminidll A every 40 timeout 1500
+wait 200
+shot m01
+press A
+wait 100
+shot m02
+press A
+wait 100
+shot m03
+press A
+wait 100
+shot m04
+press A
+wait 100
+shot m05
+press A
+wait 100
+shot m06
+press A
+wait 100
+shot m07
+press A
+wait 100
+shot m08
+quit

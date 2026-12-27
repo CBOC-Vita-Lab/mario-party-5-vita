@@ -1,0 +1,16 @@
+# ws2: minigame screen inventory. Run with MP5_TEST_MG_DIRECT=<mgDataTbl index> (mode select -> that minigame's instructions, no board); see port/tests/ws2_run.sh
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl inst timeout 3000
+wait 100
+mash_until m5 START every 25 timeout 6000
+wait 150
+shot a1_start
+mash A every 20 for 800
+shot a3_mid
+wait_ovl result timeout 3000
+wait 150
+shot a5_results
+quit

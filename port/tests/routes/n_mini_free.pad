@@ -1,0 +1,46 @@
+# Mini-Game Mode, way 0 (free): enter, play one minigame, leave.  Needs MP5_TEST_UNLOCK=1.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: minigame
+stick -80 0 6
+wait 90
+shot wheel_minigame
+wait 10
+mash_until mdminidll A every 40 timeout 4000
+log mini-game mode: greeting and setup until the list of ways reads input
+mash_to_state minisel any A every 100 timeout 9000
+wait 30
+shot ways
+wait 10
+shot way_free
+mash_until mgfreedll A every 60 timeout 2400
+log way free
+wait 300
+shot free_setup
+auto_until m5 shots 150 timeout 20000
+log minigame
+wait 300
+shot free_play
+auto_until mgfreedll shots 200 timeout 30000
+log one minigame done
+wait 300
+shot free_after
+mash_until mdminidll B every 100 timeout 3000
+wait 900
+shot free_back
+mash_to_choice X every 120 timeout 2400
+wait 60
+stick -80 0 6
+wait 30
+press A
+wait_ovl mdseldll timeout 2400
+wait 200
+shot free_left
+log MINI free DONE
+quit

@@ -1,0 +1,5 @@
+LZMA SDK - LzmaDec.c, LzmaDec.h, Lzma2Dec.c, Lzma2Dec.h, 7zTypes.h, Compiler.h, CpuArch.h, 7zVersion.h, Precomp.h
+Author: Igor Pavlov (7-Zip.org)
+
+Status: public domain.  The header of each of these files in port/third_party/discfmt/lzma/ reads "Igor Pavlov : Public domain".
+No licence conditions apply.  The files are used unmodified.

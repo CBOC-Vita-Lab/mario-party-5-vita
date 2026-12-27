@@ -1,0 +1,85 @@
+# Pause in a minigame (Continue / Settings), then pause on the board: Vita Settings, the options, and Quit back to the mode select.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+wait 100
+mash_until mdpartydll A every 40 timeout 2400
+mash_until w0 A every 30 timeout 9000
+auto_until inst timeout 60000
+mash_until m5 START+A every 40 timeout 3000
+wait_pausable timeout 3000
+press START
+mash_to_choice NONE timeout 600
+wait 30
+shot mg_pause
+wait 90
+stick 0 -80 6
+wait 30
+press A
+wait_state setpage 0 timeout 900
+wait 30
+shot mg_pause_settings
+wait 10
+press B
+mash_to_choice NONE timeout 600
+wait 30
+shot mg_pause_again
+wait 90
+stick 0 80 6
+wait 30
+press A
+wait 120
+log minigame goes on
+auto_until w0 timeout 30000
+log board pause
+wait_pausable timeout 9000
+press START
+wait_state bpause 1 timeout 900
+wait 30
+shot board_pause
+wait 10
+press Y
+wait_state setpage 0 timeout 900
+wait 30
+shot board_settings
+wait 10
+press B
+wait_state bpause 1 timeout 900
+wait 30
+shot board_pause_again
+wait 10
+press A
+wait_state bopt 0 timeout 900
+wait 60
+shot board_options
+wait 10
+stick 0 -80 6
+wait_state bopt 4 timeout 300
+wait 45
+stick 80 0 6
+wait_state bopt 5 timeout 300
+wait 45
+stick 80 0 6
+wait_state bopt 6 timeout 300
+wait 45
+stick 80 0 6
+wait_state bopt 7 timeout 300
+wait 45
+shot board_quit_marked
+wait 10
+press A
+mash_to_choice NONE timeout 900
+wait 30
+shot board_quit_confirm
+wait 90
+stick 0 -80 6
+wait 30
+press A
+wait_ovl mdseldll timeout 2400
+wait 300
+shot quit_to_menu
+log PAUSE DONE
+quit

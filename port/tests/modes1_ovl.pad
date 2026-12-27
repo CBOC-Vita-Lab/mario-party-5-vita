@@ -1,0 +1,18 @@
+# modes1: generic "play whatever module MP5_TEST_OVL=<module>[:evt[:stat]] jumped to" (state_probe.c: jumps from the mode select after 300 frames).
+#   e.g. MP5_TEST_OVL=mdbeachdll:1 (Ice Hockey), mgmatchdll, w20dll, decathlondll, mgwarsdll, mgtourdll, sdroomdll, sd00dll, mdcarddll.  Random A/B/d-pad walk with `rand 1` (see host_green3.md: a fixed cycle can lock with a menu loop).
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 1200
+shot a_in
+mash A,A,A,B,DOWN,UP,LEFT,RIGHT every 25 jitter 9 rand 1 for 3000
+shot b_early
+mash A,A,A,B,START every 25 jitter 9 rand 1 for 3000
+shot c_mid
+mash A,A,B,DOWN,RIGHT every 25 jitter 9 rand 1 for 3000
+shot d_mid2
+mash A,A,A,B,X every 25 jitter 9 rand 1 for 3000
+shot e_late
+quit

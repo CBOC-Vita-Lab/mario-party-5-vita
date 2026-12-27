@@ -1,0 +1,38 @@
+# Bonus mode: Ice Hockey.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: bonus
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+shot wheel_bonus
+wait 10
+mash_until mdomakedll A every 40 timeout 4000
+mash_to_state omake any A every 100 timeout 9000
+wait 30
+shot bonus_list
+wait 10
+stick 80 0 6
+wait 190
+shot bonus_hockey
+mash_until mdbeachdll A every 30 timeout 6000
+log in hockey
+wait 400
+shot hockey_setup
+auto_until m580 shots 300 timeout 12000
+wait 300
+shot hockey_play
+auto_until mdbeachdll shots 300 timeout 30000
+wait 400
+shot hockey_after
+log hockey DONE
+quit

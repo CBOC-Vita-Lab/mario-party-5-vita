@@ -1,0 +1,32 @@
+# Settings on the minigame pause screen (Continue / Settings choice). Run with MP5_TEST_MG_DIRECT=<mgDataTbl index, e.g. 0> (like ws2_mg.pad):
+#   /build/mptools/heavy.sh env MP5_DISC=... MP5_GX=slim GXV_LA88=0 MP5_TEST_MG_DIRECT=0 MP5_TEST_TURNS=2 MP5_PAD_QUIT_AT_END=1 build/host32gl/mp5_host32 --frames 20000 --render 960x544 --pad-script port/tests/settings_native_pause.pad --shots OUT --save-dir SAVE
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl inst timeout 3000
+wait 100
+mash_until m5 START every 25 timeout 6000
+wait 400
+press START hold 4
+wait 120
+shot p1_pause_choice
+wait 3
+stick 0 -80 6
+wait 30
+shot p2_settings_marked
+wait 3
+press A hold 6
+wait 80
+shot p3_settings_page
+wait 3
+press B hold 6
+wait 80
+shot p4_back_on_pause
+wait 3
+stick 0 80 6
+wait 20
+press A hold 6
+wait 120
+shot p5_continued
+quit

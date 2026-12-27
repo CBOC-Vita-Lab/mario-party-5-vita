@@ -1,0 +1,21 @@
+__pycache__
+.idea
+.vscode
+.ninja_*
+.mypy_cache
+.cache/
+*.exe
+build
+build.ninja
+objdiff.json
+orig/*/*
+!orig/*/.gitkeep
+/*.txt
+!/START-HERE.txt
+ctx.c
+compile_commands.json
+/*.d
+# build leftovers of build-vitagl-mp5.sh (they hold the build machine's paths)
+port/third_party/vitagl/out/obj/
+port/third_party/vitagl/out/*.txt
+port/generated/casefix/

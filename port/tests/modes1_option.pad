@@ -1,0 +1,142 @@
+# modes1: Options mode: every page of mdoptiondll, random walk.  Wheel: stick LEFT x2 from Party.
+log boot
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+log select Options
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+mash_until mdoptiondll A every 40 timeout 1500
+wait 600
+shot o01
+log option row 0
+press A
+wait 200
+shot o_row0
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row0_b
+mash B every 30 for 300
+wait 100
+log option row 1
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row1
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row1_b
+mash B every 30 for 300
+wait 100
+log option row 2
+press DOWN
+wait 40
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row2
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row2_b
+mash B every 30 for 300
+wait 100
+log option row 3
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row3
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row3_b
+mash B every 30 for 300
+wait 100
+log option row 4
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row4
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row4_b
+mash B every 30 for 300
+wait 100
+log option row 5
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row5
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row5_b
+mash B every 30 for 300
+wait 100
+log option row 6
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row6
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row6_b
+mash B every 30 for 300
+wait 100
+log option row 7
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press DOWN
+wait 40
+press A
+wait 200
+shot o_row7
+mash A,B,UP,DOWN,LEFT,RIGHT every 25 jitter 9 rand 1 for 900
+shot o_row7_b
+mash B every 30 for 300
+wait 100
+quit

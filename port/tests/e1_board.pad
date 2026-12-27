@@ -1,0 +1,13 @@
+# Party Mode, 1 human (pad 0) + 3 CPU, Toy Dream (w01Dll), default settings; boot -> menus -> board -> turns -> minigame -> back -> save/quit
+log boot: skip logos, title
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+log file select
+mash_until mdseldll A every 40 timeout 2000
+log mode select: Party Mode is the first entry
+mash_until mdpartydll A every 40 timeout 2000
+log party mode menus: mash A through player/char/map/turn/pack settings
+mash_until w01Dll A every 30 timeout 6000
+log board
+wait 5000
+quit

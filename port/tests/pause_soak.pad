@@ -1,0 +1,52 @@
+# Pause-menu soak (leak check): START spam and ordered open/close in a minigame, Settings opened from the pause choice a few times.
+# Run with MP5_TEST_HEAPLOG=1000 MP5_TEST_MG_DIRECT=<long minigame> MP5_TEST_TURNS=2; compare the [heaplog] lines (used bytes/blocks per heap) before/after.
+# MP5_TEST_PAUSE_PLAIN=1 runs the same script with the original pause screen (no port choice window).
+log boot
+wait 300
+mash_until fileseldll START+A every 40 timeout 3000
+mash_until mdseldll A every 40 timeout 2000
+wait_ovl inst timeout 3000
+wait 100
+mash_until m5 START every 25 timeout 6000
+wait 300
+log spam phase
+mash START every 7 for 1500
+wait 200
+log ordered phase 1
+mash START every 30 jitter 6 for 3000
+wait 200
+log settings from the pause choice x3
+press START hold 4
+wait 60
+press DOWN hold 6 gap 14
+press A hold 6
+wait 60
+press B hold 6
+wait 60
+press UP hold 6 gap 14
+press A hold 6
+wait 80
+press START hold 4
+wait 60
+press DOWN hold 6 gap 14
+press A hold 6
+wait 60
+press B hold 6
+wait 60
+press UP hold 6 gap 14
+press A hold 6
+wait 80
+press START hold 4
+wait 60
+press DOWN hold 6 gap 14
+press A hold 6
+wait 60
+press B hold 6
+wait 60
+press START hold 4
+wait 80
+log ordered phase 2
+mash START every 30 jitter 6 for 3000
+wait 300
+log done
+quit

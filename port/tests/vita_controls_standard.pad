@@ -1,0 +1,43 @@
+# V2b controls test (Standard layout, Cross = A): the title -> file select -> mode select -> party mode menus driven with VITA buttons through the Vita mapper.
+# Run: MP5_CONFIG=<ini> MP5_DISC=... build/host32/mp5_host32 --frames 4000 --pad-script this.pad   (see port/reports/v2b-controls.md)
+log vita pad test start
+wait 450
+log wrong button first: CIRCLE must not confirm
+vita CIRCLE hold 4 gap 36
+vita CIRCLE hold 4 gap 36
+vita CIRCLE hold 4 gap 36
+vita CIRCLE hold 4 gap 36
+log now the confirm button
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+vita START+CROSS hold 4 gap 36
+wait_ovl fileseldll timeout 1500
+log file select reached
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+wait_ovl mdseldll timeout 1500
+log mode select reached
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+vita CROSS hold 4 gap 36
+wait_ovl mdpartydll timeout 1500
+log party mode reached
+quit

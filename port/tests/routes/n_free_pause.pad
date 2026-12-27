@@ -1,0 +1,72 @@
+# Free Play: the pause menu's Restart starts the same minigame again without the rules screen, its Quit goes back to the list.  Needs MP5_TEST_UNLOCK=1.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: minigame
+stick -80 0 6
+wait 90
+shot wheel_minigame
+wait 10
+mash_until mdminidll A every 40 timeout 4000
+log mini-game mode: greeting and setup until the list of ways reads input
+mash_to_state minisel any A every 100 timeout 9000
+wait 30
+shot ways
+wait 10
+shot way_free
+mash_until mgfreedll A every 60 timeout 2400
+log way free
+wait 300
+shot free_setup
+auto_until m5 shots 150 timeout 20000
+log minigame
+wait_pausable timeout 3000
+wait 120
+press START
+mash_to_choice NONE timeout 600
+wait 30
+shot free_pause
+wait 60
+stick 0 -80 6
+wait 30
+log Restart
+press A
+wait_leave m5 timeout 1200
+wait_ovl m5 timeout 1200
+log the minigame started again
+wait_pausable timeout 3000
+wait 120
+press START
+mash_to_choice NONE timeout 600
+wait 30
+shot free_pause_2
+stick 0 -80 6
+wait 30
+stick 0 -80 6
+wait 30
+log Settings
+press A
+wait_state setpage 0 timeout 900
+wait 30
+press B
+mash_to_choice NONE timeout 600
+wait 90
+stick 0 -80 6
+wait 30
+stick 0 -80 6
+wait 30
+stick 0 -80 6
+wait 30
+shot free_pause_quit
+log Quit
+press A
+wait_ovl mgfreedll timeout 1800
+wait 300
+shot free_after_quit
+log FREE PAUSE DONE
+quit

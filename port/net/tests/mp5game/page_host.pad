@@ -1,0 +1,34 @@
+# host side of page_case.sh: the way a player goes.  Mode select, Party Mode, "Same Wi-Fi", a room for everybody, START in the lobby
+log boot: skip logos, title
+wait 150
+mash_until fileseldll START+A every 40 timeout 3000
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+log mode select: three A presses move on from the intro talk, then the star menu is live
+wait 500
+press A
+wait 400
+press A
+wait 400
+press A
+wait 400
+wait 8
+press A
+wait 150
+stick 80 0 6
+wait 70
+press A
+log on the Same Wi-Fi page
+wait_ms 1500
+log host: open a room
+press A
+wait_ms 2000
+log host: in the lobby
+mash_until mdpartydll A every 300 jitter 60 timeout 400000
+log PAGE: the party overlay started
+wait 200
+mash_until w01Dll A every 30 timeout 6000
+log PAGE: on the board
+mash A every 25 for 3000
+log PAGE: end
+quit

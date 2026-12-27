@@ -1,0 +1,14 @@
+# M3-4 online test, Minigame Mode: boot to the mode select, STOP (the page runs there), then play the mini-game menus
+log boot: skip logos, title
+wait 150
+wait 400
+mash_until fileseldll START+A every 40 timeout 3000
+log file select
+wait 200
+mash_until mdseldll A every 40 timeout 2000
+log at the mode select: waiting for the online pages (no button presses)
+wait_ovl mdminidll timeout 40000
+log mini-game mode (session): mash A
+wait 200
+mash A,A,A,START every 30 for 6000
+log done

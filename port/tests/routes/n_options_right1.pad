@@ -1,0 +1,43 @@
+# Options: the wheel entry right1 of the gear: open, look through it, back.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: options
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+shot wheel_options
+wait 10
+mash_until mdoptiondll A every 40 timeout 4000
+log Options: greeting until the wheel reads input
+mash_to_state optwheel any A every 90 timeout 9000
+wait 30
+shot options_wheel
+wait 10
+stick 80 0 6
+wait_state optwheel 2
+wait 30
+shot wheel_right1
+press A
+wait 300
+shot right1_open
+press A
+wait 200
+shot right1_in
+stick 0 -80 6
+wait 60
+press A
+wait 200
+shot right1_in2
+mash A,DOWN,A,RIGHT,A every 90 for 2400
+shot right1_walk
+mash B every 120 for 960
+shot right1_back
+log OPTIONS right1 DONE
+quit

@@ -1,0 +1,52 @@
+# Mini-Game Mode, tour: played to its end, back to the mode select.  Long.  Needs MP5_TEST_UNLOCK=1.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: minigame
+stick -80 0 6
+wait 90
+shot wheel_minigame
+wait 10
+mash_until mdminidll A every 40 timeout 4000
+log mini-game mode: greeting and setup until the list of ways reads input
+mash_to_state minisel any A every 100 timeout 9000
+wait 30
+shot ways
+wait 10
+stick 80 0 6
+wait_state minisel 1
+wait 30
+stick 80 0 6
+wait_state minisel 2
+wait 30
+stick 80 0 6
+wait_state minisel 3
+wait 30
+stick 80 0 6
+wait_state minisel 4
+wait 30
+stick 80 0 6
+wait_state minisel 5
+wait 30
+shot way_tour
+mash_until mgtourdll A every 60 timeout 2400
+log way tour
+wait 300
+shot tour_setup
+auto_until m5 shots 150 timeout 20000
+log minigame
+wait 300
+shot tour_play
+auto_until mgtourdll shots 200 timeout 30000
+log one minigame done
+wait 300
+shot tour_after
+auto_until mdseldll shots 400 timeout 200000
+shot tour_end
+log MINI tour FULL DONE
+quit

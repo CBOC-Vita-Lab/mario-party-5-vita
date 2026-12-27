@@ -1,0 +1,37 @@
+# Bonus mode: one round of Card Party.
+log boot: logos, title, file select, mode select
+wait 150
+mash_until fileseldll START+A every 40 timeout 4000
+wait 200
+mash_until mdseldll A every 40 timeout 3600
+shot mode_select
+mash_to_state modewheel any A every 90 timeout 6000
+wait 30
+log wheel: bonus
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+stick -80 0 6
+wait 90
+shot wheel_bonus
+wait 10
+mash_until mdomakedll A every 40 timeout 4000
+mash_to_state omake any A every 100 timeout 9000
+wait 30
+shot bonus_list
+wait 10
+shot bonus_card
+mash_until mdcarddll A every 30 timeout 6000
+log in card
+wait 400
+shot card_setup
+mash A,A,B,LEFT,RIGHT,UP,DOWN every 30 jitter 11 rand 1 for 9000
+shot card_late
+stick 80 0 6
+wait 40
+press A
+wait 600
+shot card_later
+log card DONE
+quit
