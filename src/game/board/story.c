@@ -308,6 +308,10 @@ static void StoryOpeningExec(void)
     StoryKoopaSePlay(MSM_SE_GUIDE_14);
     StoryMiniKoopaSePlay(MSM_SE_VOICE_MINIKOOPAR+5);
     MBWinCreate(MBWIN_TYPE_EVENT, messBase+4, HUWIN_SPEAKER_NONE);
+#ifdef TARGET_PC
+    /* The European French line addresses the player by name. */
+    if(GWLanguageGet() == HUWIN_LANG_FRANCE) StoryMesPlayerNameInsert(playerNo);
+#endif
     MBTopWinWait();
     StoryObjMotShiftSet(storyKoopaObj, 3, HU3D_MOTATTR_LOOP, TRUE);
     StoryKoopaSePlay(MSM_SE_GUIDE_12);

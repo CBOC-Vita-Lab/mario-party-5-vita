@@ -12347,6 +12347,9 @@ void MBCapsuleChanceExec(void)
                 MBTopWinInsertMesSet(MBPlayerNameMesGet(playerNo1), 0);
                 MBTopWinInsertMesSet(MBPlayerNameMesGet(playerNo2), 1);
                 MBTopWinInsertMesSet(MESS_CAPSULE_EX04_CHANCE_COIN, 2);
+#ifdef TARGET_PC
+                if(GWLanguageGet() == HUWIN_LANG_FRANCE) MBTopWinInsertMesSet(MESSNUM_PTR(""), 6);
+#endif
                 MBTopWinWait();
                 MBTopWinKill();
                 if(playerCoin[0] > 0 || playerCoin[1] > 0) {
@@ -12449,6 +12452,9 @@ void MBCapsuleChanceExec(void)
                 MBTopWinInsertMesSet(MBPlayerNameMesGet(playerNo1), 0);
                 MBTopWinInsertMesSet(MBPlayerNameMesGet(playerNo2), 1);
                 MBTopWinInsertMesSet(MESS_CAPSULE_EX04_CHANCE_STAR, 2);
+#ifdef TARGET_PC
+                if(GWLanguageGet() == HUWIN_LANG_FRANCE) MBTopWinInsertMesSet(MESSNUM_PTR(""), 6);
+#endif
                 MBTopWinWait();
                 MBTopWinKill();
                 if(playerStar[0] > 0 || playerStar[1] > 0) {
@@ -12487,6 +12493,9 @@ void MBCapsuleChanceExec(void)
                 MBTopWinInsertMesSet(MBPlayerNameMesGet(playerNo1), 0);
                 MBTopWinInsertMesSet(MBPlayerNameMesGet(playerNo2), 1);
                 MBTopWinInsertMesSet(MESS_CAPSULE_EX04_CHANCE_COINSTAR, 2);
+#ifdef TARGET_PC
+                if(GWLanguageGet() == HUWIN_LANG_FRANCE) MBTopWinInsertMesSet(MESSNUM_PTR(""), 6);
+#endif
                 MBTopWinWait();
                 MBTopWinKill();
                 if(playerCoin[0] <= 0 && playerCoin[1] <= 0 && playerStar[0] <= 0 && playerStar[1] <= 0) {

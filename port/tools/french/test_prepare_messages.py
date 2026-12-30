@@ -28,12 +28,30 @@ class ArchiveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prep.read_archive(path)
 
+    def test_detects_required_insertion_arguments(self):
+        self.assertEqual(prep.insert_arguments(msg(b"before\x1f\x03after")), {3})
+        self.assertEqual(prep.insert_arguments(msg(b"\x1e\x05plain")), set())
+
     def test_ambiguous_does_not_emit_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name, banks in (("us", [[msg(b"same")]]),
                                 ("en", [[msg(b"same"), msg(b"same")]]),
                                 ("fr", [[msg(b"one"), msg(b"two")]])):
+                (root / name).write_bytes(prep.pack_archive(banks))
+            output = root / "out"
+            run = subprocess.run([sys.executable, str(Path(prep.__file__)),
+                                  str(root / "us"), str(root / "en"),
+                                  str(root / "fr"), str(output)], capture_output=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertFalse(output.exists())
+
+    def test_unprovided_insert_does_not_emit_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, banks in (("us", [[msg(b"same")]]),
+                                ("en", [[msg(b"same")]]),
+                                ("fr", [[msg(b"different\x1f\x02")]])):
                 (root / name).write_bytes(prep.pack_archive(banks))
             output = root / "out"
             run = subprocess.run([sys.executable, str(Path(prep.__file__)),

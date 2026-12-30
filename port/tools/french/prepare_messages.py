@@ -62,6 +62,23 @@ def pack_archive(banks):
     return be(len(banks)) + payload
 
 
+def insert_arguments(message):
+    """Read inserted-message arguments while skipping other two-byte codes."""
+    result = set()
+    i = 4  # four-byte message header
+    while i < len(message) and message[i]:
+        code = message[i]
+        if code in (14, 28, 30, 31):
+            if i + 1 >= len(message) or not message[i + 1]:
+                raise ValueError("truncated message control code")
+            if code == 31:
+                result.add(message[i + 1])
+            i += 2
+        else:
+            i += 1
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("usa_english", type=Path)
@@ -76,13 +93,14 @@ def main():
     if [len(b) for b in eng] != [len(b) for b in fra]:
         raise ValueError("European English and French bank layouts differ")
     explicit = json.loads(args.mapping.read_text(encoding="utf-8")) if args.mapping else {}
-    patches = {}
+    patches, provided_arguments = {}, {}
     if "sha256" in explicit:
         actual = [hashlib.sha256(p.read_bytes()).hexdigest() for p in
                   (args.usa_english, args.europe_english, args.europe_french)]
         if actual != explicit["sha256"]:
             raise ValueError("reviewed mappings do not match the supplied disc resources")
         patches = explicit.get("control_patches", {})
+        provided_arguments = explicit.get("provided_arguments", {})
         explicit = explicit["mapping"]
     # The European release inserted a bank immediately before US bank 68.
     # Only apply positional matches inside a bank if its surrounding sequence
@@ -109,7 +127,7 @@ def main():
     # An English string may occur more than once. It is safe to choose it
     # automatically only when every occurrence has the same French payload.
     unique = {msg: next(iter(matches.values())) for msg, matches in candidates.items() if len(matches) == 1}
-    result, missing = [], []
+    result, missing, extra_arguments = [], [], []
     for b, bank in enumerate(usa):
         output_bank = []
         for i, message in enumerate(bank):
@@ -132,11 +150,19 @@ def main():
                 if not old or translated.count(old) != 1:
                     raise ValueError(f"control-code patch did not match exactly once: {key}")
                 translated = translated.replace(old, new, 1)
+            extra = insert_arguments(translated) - insert_arguments(message) - set(provided_arguments.get(key, []))
+            if extra:
+                extra_arguments.append((key, sorted(extra)))
             output_bank.append(translated)
         result.append(output_bank)
     if missing:
         print(f"{len(missing)} of {sum(map(len, usa))} messages need reviewed mappings; no archive written")
         print("Unresolved USA IDs: " + ", ".join(missing))
+        return 1
+    if extra_arguments:
+        print(f"{len(extra_arguments)} messages require additional runtime insertion arguments; no archive written")
+        for key, arguments in extra_arguments:
+            print(f"{key}: {arguments}")
         return 1
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(pack_archive(result))

@@ -5,11 +5,13 @@ outputs. `DolphinTool extract` can extract `files/` and `sys/` from a disc.
 
 `prepare_messages.py USA_ENG EU_ENG EU_FRA OUTPUT --mapping reviewed_gp5e_gp5p.json`
 builds a USA-indexed archive only after every mapping is resolved. The reviewed
-mapping file is tied to the exact source files by SHA-256. Three Decathlon
-measurement strings still need a verified conversion from the USA runtime's
-units. The converter refuses to create an incomplete output. The mapping also
-corrects a colour control code in one European Story Mode message: the third
-speaker in `StoryOpeningSeq4Exec` is blue, as in the USA message.
+mapping file is tied to the exact source files by SHA-256. The converter also
+checks insertion arguments and refuses to write an archive if mappings or
+runtime-supplied arguments are missing. The USA runtime now converts Decathlon
+distance displays to metres for French and supplies additional parameters for
+some French board messages. These runtime changes still need gameplay testing.
+The mapping corrects a colour control code in one European Story Mode message:
+the third speaker in `StoryOpeningSeq4Exec` is blue, as in the USA message.
 
 `merge_archive.py USA_WIN EU_WIN OUTPUT --entry 0:0` creates a copy of the USA
 window archive with the European font entry. The game also needs the European
