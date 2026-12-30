@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Build a USA-indexed French message archive from locally extracted discs.
+
+Matching is intentionally conservative. Ambiguous or changed English messages
+require an explicit mapping; a partial archive is never written.
+"""
+import argparse
+import json
+import struct
+from collections import defaultdict
+from pathlib import Path
+
+
+def word(data, off):
+    if off < 0 or off + 4 > len(data):
+        raise ValueError("message archive offset outside file")
+    return struct.unpack_from(">I", data, off)[0]
+
+
+def read_archive(path):
+    data = path.read_bytes()
+    count = word(data, 0)
+    if count > 4096 or 4 + 4 * count > len(data):
+        raise ValueError(f"{path}: invalid bank count")
+    banks = []
+    for bank in range(count):
+        start = 4 + word(data, 4 + bank * 4)
+        n = word(data, start)
+        base = start + 4
+        if n > 65535 or base + n * 4 > len(data):
+            raise ValueError(f"{path}: invalid message count in bank {bank}")
+        messages = []
+        for i in range(n):
+            pos = base + word(data, base + i * 4)
+            word(data, pos)  # message header
+            end = data.find(b"\0", pos + 4)
+            if end < 0:
+                raise ValueError(f"{path}: unterminated message {bank}:{i}")
+            messages.append(data[pos:end + 1])
+        banks.append(messages)
+    return banks
+
+
+def pack_archive(banks):
+    def be(n):
+        return struct.pack(">I", n)
+    def align(b):
+        return b + b"\0" * (-len(b) % 4)
+    bank_data = []
+    for bank in banks:
+        payload = bytearray(4 * len(bank))
+        for i, message in enumerate(bank):
+            struct.pack_into(">I", payload, i * 4, len(payload))
+            payload.extend(align(message))
+        bank_data.append(be(len(bank)) + payload)
+    payload = bytearray(4 * len(banks))
+    for i, bank in enumerate(bank_data):
+        struct.pack_into(">I", payload, i * 4, len(payload))
+        payload.extend(bank)
+    return be(len(banks)) + payload
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("usa_english", type=Path)
+    p.add_argument("europe_english", type=Path)
+    p.add_argument("europe_french", type=Path)
+    p.add_argument("output", type=Path)
+    p.add_argument("--mapping", type=Path, help="JSON object mapping USA bank:entry to EU bank:entry")
+    args = p.parse_args()
+    if args.output.exists():
+        raise FileExistsError(f"refusing to replace existing output: {args.output}")
+    usa, eng, fra = (read_archive(f) for f in (args.usa_english, args.europe_english, args.europe_french))
+    if [len(b) for b in eng] != [len(b) for b in fra]:
+        raise ValueError("European English and French bank layouts differ")
+    explicit = json.loads(args.mapping.read_text(encoding="utf-8")) if args.mapping else {}
+    candidates = defaultdict(dict)
+    for b, bank in enumerate(eng):
+        for i, msg in enumerate(bank):
+            candidates[msg[4:]][fra[b][i]] = (b, i)
+    # An English string may occur more than once. It is safe to choose it
+    # automatically only when every occurrence has the same French payload.
+    unique = {msg: next(iter(matches.values())) for msg, matches in candidates.items() if len(matches) == 1}
+    result, missing = [], []
+    for b, bank in enumerate(usa):
+        output_bank = []
+        for i, message in enumerate(bank):
+            key = f"{b}:{i}"
+            dest = explicit.get(key)
+            if dest is not None:
+                db, di = map(int, dest.split(":"))
+                if db < 0 or di < 0 or db >= len(fra) or di >= len(fra[db]):
+                    raise ValueError(f"invalid mapping {key} -> {dest}")
+            elif message[4:] in unique:
+                db, di = unique[message[4:]]
+            else:
+                missing.append(key)
+                continue
+            output_bank.append(fra[db][di])
+        result.append(output_bank)
+    if missing:
+        print(f"{len(missing)} of {sum(map(len, usa))} messages need reviewed mappings; no archive written")
+        print("Unresolved USA IDs: " + ", ".join(missing))
+        return 1
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(pack_archive(result))
+    if read_archive(args.output) != result:
+        args.output.unlink()
+        raise ValueError("written archive failed round-trip verification")
+    print(f"Wrote {sum(map(len, result))} French messages to {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

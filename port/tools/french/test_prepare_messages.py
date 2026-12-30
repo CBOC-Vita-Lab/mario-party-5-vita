@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Structural tests for the French message archive converter."""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import prepare_messages as prep
+
+
+def msg(s):
+    return b"\0\0\0\0" + s + b"\0"
+
+
+class ArchiveTests(unittest.TestCase):
+    def test_round_trip(self):
+        banks = [[msg(b"first"), msg(b"second")], [msg(b"third")]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "messages.bin"
+            path.write_bytes(prep.pack_archive(banks))
+            self.assertEqual(prep.read_archive(path), banks)
+
+    def test_rejects_truncated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.bin"
+            path.write_bytes(b"\0\0\0\1")
+            with self.assertRaises(ValueError):
+                prep.read_archive(path)
+
+    def test_ambiguous_does_not_emit_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, banks in (("us", [[msg(b"same")]]),
+                                ("en", [[msg(b"same"), msg(b"same")]]),
+                                ("fr", [[msg(b"one"), msg(b"two")]])):
+                (root / name).write_bytes(prep.pack_archive(banks))
+            output = root / "out"
+            run = subprocess.run([sys.executable, str(Path(prep.__file__)),
+                                  str(root / "us"), str(root / "en"),
+                                  str(root / "fr"), str(output)], capture_output=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertFalse(output.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
