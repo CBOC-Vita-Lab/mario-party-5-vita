@@ -5,6 +5,8 @@ Matching is intentionally conservative. Ambiguous or changed English messages
 require an explicit mapping; a partial archive is never written.
 """
 import argparse
+import difflib
+import hashlib
 import json
 import struct
 from collections import defaultdict
@@ -74,6 +76,32 @@ def main():
     if [len(b) for b in eng] != [len(b) for b in fra]:
         raise ValueError("European English and French bank layouts differ")
     explicit = json.loads(args.mapping.read_text(encoding="utf-8")) if args.mapping else {}
+    patches = {}
+    if "sha256" in explicit:
+        actual = [hashlib.sha256(p.read_bytes()).hexdigest() for p in
+                  (args.usa_english, args.europe_english, args.europe_french)]
+        if actual != explicit["sha256"]:
+            raise ValueError("reviewed mappings do not match the supplied disc resources")
+        patches = explicit.get("control_patches", {})
+        explicit = explicit["mapping"]
+    # The European release inserted a bank immediately before US bank 68.
+    # Only apply positional matches inside a bank if its surrounding sequence
+    # establishes a strong correspondence; changed text is left for review.
+    regional = {}
+    for b, bank in enumerate(usa):
+        eb = b if b < 68 else b + 1
+        if eb >= len(eng):
+            continue
+        us_text = [entry[4:] for entry in bank]
+        eu_text = [entry[4:] for entry in eng[eb]]
+        alignment = difflib.SequenceMatcher(None, us_text, eu_text, autojunk=False)
+        # A short match against a differently sized bank does not establish
+        # context for repeated English strings with different translations.
+        if len(bank) != len(eng[eb]) or alignment.ratio() < 0.90:
+            continue
+        for a, c, n in alignment.get_matching_blocks():
+            for offset in range(n):
+                regional[(b, a + offset)] = (eb, c + offset)
     candidates = defaultdict(dict)
     for b, bank in enumerate(eng):
         for i, msg in enumerate(bank):
@@ -91,12 +119,20 @@ def main():
                 db, di = map(int, dest.split(":"))
                 if db < 0 or di < 0 or db >= len(fra) or di >= len(fra[db]):
                     raise ValueError(f"invalid mapping {key} -> {dest}")
+            elif (b, i) in regional:
+                db, di = regional[(b, i)]
             elif message[4:] in unique:
                 db, di = unique[message[4:]]
             else:
                 missing.append(key)
                 continue
-            output_bank.append(fra[db][di])
+            translated = fra[db][di]
+            if key in patches:
+                old, new = (bytes.fromhex(value) for value in patches[key])
+                if not old or translated.count(old) != 1:
+                    raise ValueError(f"control-code patch did not match exactly once: {key}")
+                translated = translated.replace(old, new, 1)
+            output_bank.append(translated)
         result.append(output_bank)
     if missing:
         print(f"{len(missing)} of {sum(map(len, usa))} messages need reviewed mappings; no archive written")
