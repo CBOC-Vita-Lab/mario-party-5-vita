@@ -22,6 +22,8 @@ into the runtime yet.
 `prepare_mode_graphics.py USA_DATA EU_DATA OUTPUT_DATA` prepares seven mode
 archives. It checks that each replaced USA entry matches its European English
 counterpart, and fails without producing output if a mapping is uncertain.
-Board, pause, capsule, result, and other graphics still need integration.
+`prepare_extra_graphics.py USA_DATA EU_DATA OUTPUT_DATA` prepares the pause and
+capsule archives, checking the reordered and split regional layouts. Board,
+result, and other graphics still need integration.
 
 Run structural tests with `python -m unittest discover -s port/tools/french`.
