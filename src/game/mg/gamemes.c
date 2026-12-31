@@ -1302,6 +1302,15 @@ BOOL GameMesMgRecordInit(GAMEMES *mes, va_list args)
             num = 0;
             break;
     }
+#ifdef __vita__
+    if(GameMesLanguageNo == HUWIN_LANG_FRANCE && RecordMesValue > 0) {
+        if(RecordMesType == 1) {
+            RecordMesValue = (int)(((long long)RecordMesValue * 9144 + 5000) / 10000);
+        } else if(RecordMesType == -2) {
+            RecordMesValue = (int)(((long long)RecordMesValue * 3048 + 5000) / 10000);
+        }
+    }
+#endif
     mes->grpId[0] = HuSprGrpCreate(num+10);
 #ifdef TARGET_PC
     HuSprGrpWsSet(mes->grpId[0], PORT_WSA_CENTRE);

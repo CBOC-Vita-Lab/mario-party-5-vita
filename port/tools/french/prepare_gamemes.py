@@ -17,12 +17,13 @@ def build(usa, europe, output):
         raise ValueError("gamemes: unexpected regional entry layout")
     us[5] = eu[7]     # practice-exit graphic, selected directly by USA code
     us[11] = eu[15]   # record graphic, selected for HUWIN_LANG_FRANCE
+    us[14] = eu[18]   # European metre graphic in the USA yards slot for French
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(pack_archive(us))
     if unpack_archive(output) != us:
         output.unlink()
         raise ValueError("gamemes: archive round-trip failed")
-    print("Prepared French practice and record graphics")
+    print("Prepared French practice, record and metric graphics")
 
 
 def main():

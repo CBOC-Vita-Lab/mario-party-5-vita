@@ -68,6 +68,7 @@ A few screens, such as file select and results, always keep their panels in the 
 | Computer Turns | Normal, Fast | Fast plays the computer's turns on the board at up to double speed |
 | Party Setup | Standard, Last Used | Last Used starts Party Mode's setup from the choices of your last party |
 | Screen Shake | On, Off | Off keeps the picture still when the game shakes the camera |
+| Language | English, Français | *Next start*. French uses the prepared game files. See the [French setup guide](port/tools/french/README.md). |
 
 With **Unlock Everything** on, you get:
 

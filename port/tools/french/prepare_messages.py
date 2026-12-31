@@ -22,20 +22,23 @@ def word(data, off):
 def read_archive(path):
     data = path.read_bytes()
     count = word(data, 0)
-    if count > 4096 or 4 + 4 * count > len(data):
+    if not 0 < count <= 4096 or 4 + 4 * count > len(data):
         raise ValueError(f"{path}: invalid bank count")
+    starts = [4 + word(data, 4 + bank * 4) for bank in range(count)] + [len(data)]
+    if starts[0] < 4 + 4 * count or any(b - a < 4 for a, b in zip(starts, starts[1:])):
+        raise ValueError(f"{path}: invalid bank offsets")
     banks = []
-    for bank in range(count):
-        start = 4 + word(data, 4 + bank * 4)
+    for bank, (start, limit) in enumerate(zip(starts, starts[1:])):
         n = word(data, start)
         base = start + 4
-        if n > 65535 or base + n * 4 > len(data):
+        if n > 65535 or base + n * 4 > limit:
             raise ValueError(f"{path}: invalid message count in bank {bank}")
+        offsets = [base + word(data, base + 4 * i) for i in range(n)] + [limit]
+        if offsets[0] < base + 4 * n or any(b - a < 5 for a, b in zip(offsets, offsets[1:])):
+            raise ValueError(f"{path}: invalid message offsets in bank {bank}")
         messages = []
-        for i in range(n):
-            pos = base + word(data, base + i * 4)
-            word(data, pos)  # message header
-            end = data.find(b"\0", pos + 4)
+        for i, (pos, message_limit) in enumerate(zip(offsets, offsets[1:])):
+            end = data.find(b"\0", pos + 4, message_limit)
             if end < 0:
                 raise ValueError(f"{path}: unterminated message {bank}:{i}")
             messages.append(data[pos:end + 1])
@@ -93,13 +96,12 @@ def main():
     if [len(b) for b in eng] != [len(b) for b in fra]:
         raise ValueError("European English and French bank layouts differ")
     explicit = json.loads(args.mapping.read_text(encoding="utf-8")) if args.mapping else {}
-    patches, provided_arguments = {}, {}
+    provided_arguments = {}
     if "sha256" in explicit:
         actual = [hashlib.sha256(p.read_bytes()).hexdigest() for p in
                   (args.usa_english, args.europe_english, args.europe_french)]
         if actual != explicit["sha256"]:
             raise ValueError("reviewed mappings do not match the supplied disc resources")
-        patches = explicit.get("control_patches", {})
         provided_arguments = explicit.get("provided_arguments", {})
         explicit = explicit["mapping"]
     # The European release inserted a bank immediately before US bank 68.
@@ -145,11 +147,6 @@ def main():
                 missing.append(key)
                 continue
             translated = fra[db][di]
-            if key in patches:
-                old, new = (bytes.fromhex(value) for value in patches[key])
-                if not old or translated.count(old) != 1:
-                    raise ValueError(f"control-code patch did not match exactly once: {key}")
-                translated = translated.replace(old, new, 1)
             extra = insert_arguments(translated) - insert_arguments(message) - set(provided_arguments.get(key, []))
             if extra:
                 extra_arguments.append((key, sorted(extra)))

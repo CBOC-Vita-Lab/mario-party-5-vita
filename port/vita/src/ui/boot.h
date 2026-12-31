@@ -42,6 +42,7 @@ typedef enum BootUiErr {
     BUI_ERR_SAVE_READ,      /* the save data is there and the card does not give it: X = Try again, O = Go on without saving (the game's own question follows) */
     BUI_ERR_SAVE_DAMAGED,   /* the newest save is damaged: X = Continue (the detail line says with what), O = Exit, nothing changed */
     BUI_ERR_FOLDER,         /* the extracted game folder is not complete: X = Try anyway, O = Exit */
+    BUI_ERR_LANGUAGE,       /* the French overlay failed validation: X = Continue in English, O = Exit */
     BUI_ERR_COUNT
 } BootUiErr;
 

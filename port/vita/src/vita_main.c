@@ -263,7 +263,7 @@ int main(void)
     /* player settings (ux0:data/mp5/config.ini): the clock / core / pacing choices reach the platform layer through the environment, before the clocks start */
     mp5s_load();
     mp5s_apply_env();
-    mp5_ui_lang_set(mp5_lang_init());   /* system language -> config key lang_active (P11; only English is cleared on the USA disc) */
+    mp5_ui_lang_set(mp5_lang_init());
     mp5_boot_mark("config.txt, settings and language read");
     /* 500 MHz through the PSVshellPlus profile (restarts the app once when the profile was just written), then the clock request / measurement */
     (void) mp5_psvshell_ensure();
@@ -326,6 +326,13 @@ int main(void)
             st.fourth_core = mp5s_get(MP5S_CORE4) == 0 ? melee_cores_probe_fourth() : 0; st.pstv = sceKernelIsPSVitaTV() > 0;
             mp5s_set_status(&st);
         }
+    }
+    if (mp5_lang_error() && mp5_ui_error(BUI_ERR_LANGUAGE, mp5_lang_error(), 1) != 1) {
+        melee_launch_guard_disarm();
+        mp5_ui_shutdown();
+        melee_vita_log_stop();
+        sceKernelExitProcess(-1);
+        return -1;
     }
     mp5_ui_stage(MP5_UI_STAGE_DISC);
     if (melee_launch_guard_mode() == MELEE_LAUNCH_SAFE && !mp5_ui_error(BUI_ERR_SAFE_START, melee_launch_guard_detail(), 1)) {   /* notice: Start / Exit */

@@ -43,6 +43,7 @@ static const mp5s_desc kTable[MP5S_COUNT] = {
     [MP5S_COMTURN]   = { "computer_turns", "Computer Turns", "Fast plays the computer's turns on the board at up to double speed.", 6, 0, 0, 2, { "normal", "fast" }, 0 },
     [MP5S_SETUP]     = { "party_setup", "Party Setup", "Last Used starts Party Mode's setup from your last party's choices.", 6, 0, 0, 2, { "standard", "last" }, 0 },
     [MP5S_SHAKE]     = { "screen_shake", "Screen Shake", "Off keeps the picture still when the game shakes the camera.", 6, 0, 0, 2, { "on", "off" }, 0 },
+    [MP5S_LANGUAGE]  = { "language", "Language", "French requires the prepared French files. Applies after restart.", 6, 0, 0, 2, { "en", "fr" }, 1 },
 };
 
 /* Display names of the choices, same order as the file values */
@@ -73,6 +74,7 @@ static const char* const kLabel[MP5S_COUNT][6] = {
     [MP5S_COMTURN] = { "Normal", "Fast" },
     [MP5S_SETUP] = { "Standard", "Last Used" },
     [MP5S_SHAKE] = { "On", "Off" },
+    [MP5S_LANGUAGE] = { "English", "Fran\xc3\xa7" "ais" },
 };
 static const char* const kPageTitle[MP5S_PAGES] = { "Controls", "Vita", "Sound", "Picture", "Speed", "Graphics", "Game" };
 

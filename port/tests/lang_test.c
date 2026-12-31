@@ -1,47 +1,68 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* P11 host test: system language -> game language, the string table, and vita_lang.c's config handling (the sce call is replaced by MP5_SYS_LANG on the host).
- * Build + run:  tests/lang_test.sh */
 #include "vita_lang.h"
-#include "vita_lang_core.h"
 #include "vita_options.h"
+#include "mp5_settings.h"
+#include "mp5_msgfix.h"
 #include "ui/strings.h"
+#include <assert.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-void melee_vita_log_boot(const char* f, ...) { (void) f; }
-static int fails;
-#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
-
-int main(void)
+static char active[8];
+static int errors;
+void melee_vita_log_boot(const char *fmt, ...) { (void)fmt; }
+void melee_vita_log_err(const char *fmt, ...) { (void)fmt; ++errors; }
+void melee_cfg_set(const char *key, const char *value)
 {
-    int sys;
-    /* the pure mapping */
-    CHECK(mp5_lang_wanted(MP5_SYS_ENGLISH_US) == MP5_LANG_ENGLISH && mp5_lang_wanted(MP5_SYS_ENGLISH_GB) == MP5_LANG_ENGLISH);
-    CHECK(mp5_lang_wanted(MP5_SYS_GERMAN) == MP5_LANG_GERMANY && mp5_lang_wanted(MP5_SYS_FRENCH) == MP5_LANG_FRANCE);
-    CHECK(mp5_lang_wanted(MP5_SYS_ITALIAN) == MP5_LANG_ITALY && mp5_lang_wanted(MP5_SYS_SPANISH) == MP5_LANG_SPAIN);
-    CHECK(mp5_lang_wanted(MP5_SYS_JAPANESE) == MP5_LANG_JAPAN && mp5_lang_wanted(11) == -1);   /* 11 = Korean */
-    /* on this disc every system language ends in English */
-    for (sys = 0; sys < 24; ++sys) CHECK(mp5_lang_pick(sys, MP5_LANG_DISC_MASK) == MP5_LANG_ENGLISH);
-    /* a disc that did have German + Japanese would be followed */
-    CHECK(mp5_lang_pick(MP5_SYS_GERMAN, MP5_LANG_DISC_MASK | 1u << MP5_LANG_GERMANY) == MP5_LANG_GERMANY);
-    CHECK(mp5_lang_pick(MP5_SYS_JAPANESE, MP5_LANG_ON_DISC) == MP5_LANG_JAPAN);
-    CHECK(mp5_lang_pick(MP5_SYS_FRENCH, MP5_LANG_ON_DISC) == MP5_LANG_ENGLISH);
-    /* config values */
-    CHECK(mp5_lang_parse(NULL, MP5_SYS_GERMAN, MP5_LANG_DISC_MASK) == MP5_LANG_ENGLISH);
-    CHECK(mp5_lang_parse("auto", MP5_SYS_JAPANESE, MP5_LANG_ON_DISC) == MP5_LANG_JAPAN);
-    CHECK(mp5_lang_parse("en", MP5_SYS_JAPANESE, MP5_LANG_ON_DISC) == MP5_LANG_ENGLISH);
-    CHECK(mp5_lang_parse("ja", MP5_SYS_ENGLISH_US, MP5_LANG_DISC_MASK) == MP5_LANG_ENGLISH);   /* not cleared: English */
-    CHECK(mp5_lang_parse("xx", MP5_SYS_ENGLISH_US, MP5_LANG_DISC_MASK) == MP5_LANG_ENGLISH);
-    /* vita_lang.c through the config store */
-    setenv("MP5_SYS_LANG", "4", 1);                   /* German console */
-    CHECK(mp5_lang_init() == MP5_LANG_ENGLISH && !strcmp(melee_cfg_get("lang_active"), "en") && mp5_lang_current() == MP5_LANG_ENGLISH);
-    melee_cfg_set("lang", "de");
-    CHECK(mp5_lang_init() == MP5_LANG_ENGLISH && !strcmp(melee_cfg_get("lang_active"), "en"));
-    /* string table: every id has text, none empty, no stray line breaks */
-    for (sys = 0; sys < MP5_STR_COUNT; ++sys) { CHECK(mp5_str(sys)[0] != 0); CHECK(!strchr(mp5_str(sys), '\n')); }
-    CHECK(mp5_str(MP5_STR_COUNT)[0] == 0 && mp5_str(-1)[0] == 0);
-    CHECK(!strcmp(mp5_str(MP5_STR_BTN_EXIT), "Exit"));
-    printf("lang_test: %s (%d strings)\n", fails ? "FAIL" : "OK", MP5_STR_COUNT);
-    return fails != 0;
+    assert(!strcmp(key, "lang_active"));
+    snprintf(active, sizeof active, "%s", value);
+}
+
+int main(int argc, char **argv)
+{
+    assert(argc == 2);
+    mp5s_set_path("test.ini");
+    mp5s_load();
+    if (!strcmp(argv[1], "enable")) {
+        assert(mp5s_get(MP5S_LANGUAGE) == 0);
+        assert(mp5_lang_init() == MP5_LANG_ENGLISH && !strcmp(active, "en"));
+        assert(!mp5_lang_error() && !mp5_lang_asset("data/win.bin"));
+        mp5s_set(MP5S_LANGUAGE, 1);
+        assert(mp5s_needs_restart() && mp5s_save());
+        assert(mp5_lang_current() == MP5_LANG_ENGLISH);
+        return 0;
+    }
+    if (!strcmp(argv[1], "english")) {
+        assert(mp5s_get(MP5S_LANGUAGE) == 0 && !mp5s_needs_restart());
+        assert(mp5_lang_init() == MP5_LANG_ENGLISH && !strcmp(active, "en") && !mp5_lang_error());
+        puts("language: English default, French persistence, resource selection, glyph and recovery passed");
+        return 0;
+    }
+    assert(!strcmp(argv[1], "french"));
+    assert(mp5s_get(MP5S_LANGUAGE) == 1 && !mp5s_needs_restart());
+    assert(mp5_lang_init() == MP5_LANG_ENGLISH && errors == 1);
+    assert(strstr(mp5_lang_error(), "files.txt"));
+    assert(!mp5_lang_asset("data/win.bin"));
+
+    assert(rename("pack", "fr") == 0);
+    assert(mp5_lang_init() == MP5_LANG_FRANCE && !strcmp(active, "fr"));
+    assert(!mp5_lang_error());
+    assert(!strcmp(mp5_lang_asset("/DATA/Win.bin"), "fr/data/win.bin"));
+    assert(!strcmp(mp5_lang_asset("mess/messdata_eng.bin"), "fr/mess/messdata_eng.bin"));
+    assert(!mp5_lang_asset("sound/sound.bin") && !mp5_lang_asset("../data/win.bin"));
+    assert(mp5_lang_font_widths()[212] > 0);
+
+    FILE *font = fopen("fr/fontwidth.bin", "ab");
+    assert(font && fputc(0, font) == 0 && fclose(font) == 0);
+    assert(mp5_lang_init() == MP5_LANG_ENGLISH && errors == 2);
+    assert(strstr(mp5_lang_error(), "fontwidth.bin"));
+    assert(!mp5_lang_asset("data/mdparty.bin"));
+
+    mp5s_set(MP5S_LANGUAGE, 0);
+    assert(mp5s_needs_restart() && mp5s_save());
+    unsigned char encoded[32];
+    assert(mp5_msg_encode("Fran\xc3\xa7" "ais", encoded, sizeof encoded) == 8 && encoded[4] == 212);
+    for (int i = 0; i < MP5_STR_COUNT; ++i) assert(mp5_str(i)[0] && !strchr(mp5_str(i), '\n'));
+    assert(!strcmp(mp5_str(MP5_STR_BTN_EXIT), "Exit"));
+    return 0;
 }

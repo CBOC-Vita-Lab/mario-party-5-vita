@@ -21,7 +21,7 @@ static const char* const mp5_strings_en[MP5_STR_COUNT] = {
 #undef X
 };
 
-/* UI language = the game language number of vita_lang_core.h (0 ja, 1 en, ...); only 1 has a table */
+/* UI language uses the game language numbers; the Vita menus have an English table. */
 static int mp5_ui_lang_no = 1;
 static inline void mp5_ui_lang_set(int lang) { mp5_ui_lang_no = lang; }
 static inline const char* mp5_str(int id)

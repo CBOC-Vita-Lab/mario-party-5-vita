@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Structural tests for the French message archive converter."""
 import subprocess
+import struct
 import sys
 import tempfile
 import unittest
@@ -27,6 +28,20 @@ class ArchiveTests(unittest.TestCase):
             path.write_bytes(b"\0\0\0\1")
             with self.assertRaises(ValueError):
                 prep.read_archive(path)
+
+    def test_message_may_not_read_into_next_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.bin"
+            data = bytearray(prep.pack_archive([[msg(b"abc"), msg(b"def")]]))
+            first = 12 + struct.unpack_from(">I", data, 12)[0]
+            data[first + 7] = ord("x")
+            path.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "unterminated message 0:0"):
+                prep.read_archive(path)
+
+    def test_rejects_control_code_without_argument(self):
+        with self.assertRaisesRegex(ValueError, "truncated message control code"):
+            prep.insert_arguments(msg(b"\x1f"))
 
     def test_detects_required_insertion_arguments(self):
         self.assertEqual(prep.insert_arguments(msg(b"before\x1f\x03after")), {3})

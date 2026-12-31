@@ -52,6 +52,7 @@ READERS_DIRECT = {
     'MP5S_COMTURN':   [('runtime/play_options.c', 'fast_wanted', 'mp5s_fast_turns')],
     'MP5S_SETUP':     [('runtime/play_options.c', 'PortPartyLast', 'mp5s_party_last_used'), ('src/REL/mdpartyDll/mdparty.c', 'PartyLast', 'PortPartyLast')],
     'MP5S_SHAKE':     [('runtime/play_options.c', 'PortShake', 'mp5s_screen_shake')],
+    'MP5S_LANGUAGE':  [('vita/src/vita_lang.c', 'mp5_lang_init', 'MP5S_LANGUAGE')],
     'MP5S_VIBRATION': [('vita/src/pad_map.c', None, 'MP5S_VIBRATION')],
     'MP5S_TOUCH':     [('vita/src/pad_map.c', None, 'MP5S_TOUCH')],
     'MP5S_DPAD':      [('vita/src/pad_map.c', None, 'MP5S_DPAD'), ('runtime/pad_vita_emul.c', None, 'MP5S_DPAD')],

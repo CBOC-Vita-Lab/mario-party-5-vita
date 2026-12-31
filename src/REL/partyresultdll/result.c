@@ -279,7 +279,7 @@ void PResResultCreate(void)
     }
     grpId = HuSprGrpCreate(2);
     WinnerSprGrpId = grpId;
-    anim = HuSprAnimRead(PRES_READ(1));
+    anim = HuSprAnimRead(PRES_READ(GWLanguageGet() == HUWIN_LANG_FRANCE && !PResTeamF ? 67 : 1));
     for (i = 0; i < 2; i++) {
         sprId = HuSprCreate(anim, 100 - i, 0);
         HuSprGrpMemberSet(grpId, i, sprId);

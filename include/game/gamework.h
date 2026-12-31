@@ -436,9 +436,19 @@ static inline void GWLanguageSet(s32 no)
     GwCommon.languageNo = no;
 }
 
+#ifdef __vita__
+#ifdef __cplusplus
+extern "C"
+#endif
+int mp5_lang_current(void);
+#endif
 static inline s32 GWLanguageGet(void)
 {
+#ifdef __vita__
+    return mp5_lang_current();
+#else
     return GwCommon.languageNo;
+#endif
 }
 
 static inline s32 GWRumbleFGet(void)

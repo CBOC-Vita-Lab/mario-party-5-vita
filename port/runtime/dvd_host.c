@@ -22,6 +22,7 @@ extern int host_card_session_active(void);   /* card_host.c: a network session i
 #include <psp2/kernel/threadmgr.h>
 #include "../vita/src/vita_disc_cache.h"
 #include "../vita/src/vita_disc_retry.h"
+#include "../vita/src/vita_lang.h"
 #include "../vita/src/ui/boot.h"
 #include <psp2/kernel/processmgr.h>
 #ifdef __vita__
@@ -408,7 +409,7 @@ static int do_read_entry(u32 entry_idx, void *addr, s32 len, s32 off) {
         }
         u32 avail = flen - (u32)off;
         u32 want = ((u32)len > avail) ? avail : (u32)len;
-        if (mp5_disc_cache_lookup(entry_idx, (u32)off, want, addr)) {
+        if (mp5_disc_cache_lookup(entry_idx | (1u << 31), (u32)off, want, addr)) {
             if (want < (u32)len) memset((char *)addr + want, 0, (size_t)((u32)len - want));
             return (int)want;
         }
@@ -424,7 +425,7 @@ static int do_read_entry(u32 entry_idx, void *addr, s32 len, s32 off) {
         sceKernelExitProcess(0);
         return -1;
     }
-    if (have_flen && ctx.got > 0) mp5_disc_cache_miss(entry_idx, flen, (u32)off, (u32)ctx.got, addr);
+    if (have_flen && ctx.got > 0) mp5_disc_cache_miss(entry_idx | (1u << 31), flen, (u32)off, (u32)ctx.got, addr);
     if (ctx.got < (size_t)len) memset((char *)addr + ctx.got, 0, (size_t)len - ctx.got);
     return (int)ctx.got;
 }
@@ -514,14 +515,7 @@ void DVDInit(void) {
     host_log("DVDInit: disc %s", s_disc);
 }
 
-s32 DVDConvertPathToEntrynum(char *path) {
-    char full[PATH_MAX];
-    if (!path) return -1;
-    while (*path == '/') path++;
-    if (!resolve(path, full, sizeof full)) {
-        host_log("DVDConvertPathToEntrynum: '%s' not found", path);
-        return -1;
-    }
+s32 host_dvd_register_file(const char *full) {
     for (int i = 0; i < s_nentry; i++)
         if (!strcmp(s_entry[i], full)) return i;
     if (s_nentry >= MAX_ENTRIES) return -1;
@@ -541,6 +535,17 @@ s32 DVDConvertPathToEntrynum(char *path) {
     }
     __atomic_store_n(&s_nentry, idx + 1, __ATOMIC_RELEASE);
     return idx;
+}
+
+s32 DVDConvertPathToEntrynum(char *path) {
+    char full[PATH_MAX];
+    if (!path) return -1;
+    while (*path == '/') path++;
+    if (!resolve(path, full, sizeof full)) {
+        host_log("DVDConvertPathToEntrynum: '%s' not found", path);
+        return -1;
+    }
+    return host_dvd_register_file(full);
 }
 
 /* DVDFileInfo.startAddr holds entry+1 while open */
@@ -577,7 +582,7 @@ s32 DVDReadPrio(DVDFileInfo *fi, void *addr, s32 len, s32 off, s32 prio) {
     if (!fi || !fi->startAddr) return -1;
     dvd_vita_ensure_init();
     const uint64_t t0 = mp5_hitch_t0();
-    int r = do_read_entry(fi->startAddr - 1u, addr, len, off);
+    int r = do_read_entry((fi->startAddr & ~MP5_FRENCH_ENTRY) - 1u, addr, len, off);
     mp5_hitch_add(MP5_HC_DVD, t0, (unsigned)len);
     if (r < 0) return -1;
     host_gx_notify_write(addr, (size_t)len);
@@ -588,7 +593,7 @@ BOOL DVDReadAsyncPrio(DVDFileInfo *fi, void *addr, s32 len, s32 off, DVDCallback
     if (!fi) return FALSE;
     dvd_vita_ensure_init();
 
-    u32 entry_idx = fi->startAddr ? (fi->startAddr - 1u) : (u32)-1;
+    u32 entry_idx = (fi->startAddr & ~MP5_FRENCH_ENTRY) - 1u;
     if (!s_worker_ready) {
         int r = do_read_entry(entry_idx, addr, len, off);
         if (s_ring_mtx_ready) sceKernelLockLwMutex(&s_ring_mtx, 1, NULL);

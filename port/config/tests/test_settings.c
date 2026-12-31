@@ -100,7 +100,7 @@ int main(void){
   /* Game page: Unlock Everything is off by default, applies at once and is stored as unlock_everything=on */
   { int ids4[8], k; char b[400];
     mp5s_reset(); mp5s_save();
-    k = mp5s_page_rows(6, ids4); assert(k == 4 && ids4[0] == MP5S_UNLOCK);
+    k = mp5s_page_rows(6, ids4); assert(k == 5 && ids4[0] == MP5S_UNLOCK && ids4[4] == MP5S_LANGUAGE);
     assert(!mp5s_unlock_all());
     mp5s_set(MP5S_UNLOCK, 1); assert(mp5s_unlock_all() && !mp5s_needs_restart());
     assert(mp5s_save() == 1);
@@ -130,7 +130,7 @@ int main(void){
       for (k = 0; k < sizeof kBad / sizeof kBad[0]; k++) { FILE* g = fopen("/tmp/mp5_test_settings.ini", "w"); fprintf(g, "party_setup=last\nlast_party=%s\n", kBad[k]); fclose(g); mp5s_load(); assert(mp5s_party_last_used() && !mp5s_last_party(v)); } }
     mp5s_set_last_party(kP); mp5s_save(); mp5s_set(MP5S_SETUP, 0); assert(!mp5s_last_party(v)); mp5s_discard(); assert(mp5s_last_party(v));
     mp5s_reset(); assert(!mp5s_last_party(v)); mp5s_save(); assert(access("/tmp/mp5_test_settings.ini", F_OK) != 0);
-    { int ids3[8]; assert(mp5s_page_rows(MP5S_PAGES - 1, ids3) == 4 && ids3[0] == MP5S_UNLOCK && ids3[1] == MP5S_COMTURN && ids3[2] == MP5S_SETUP && ids3[3] == MP5S_SHAKE); } }
+    { int ids3[8]; assert(mp5s_page_rows(MP5S_PAGES - 1, ids3) == 5 && ids3[0] == MP5S_UNLOCK && ids3[1] == MP5S_COMTURN && ids3[2] == MP5S_SETUP && ids3[3] == MP5S_SHAKE && ids3[4] == MP5S_LANGUAGE); } }
   /* Custom Controls (MP5_LAYOUT_CUSTOM + custom_bind_*) */
   { static const char* const exp_act[MP5_CUSTOM_BIND_COUNT] = { "Confirm / Jump", "Back / Cancel", "Erase / Quit", "Map / Copy", "Practice", "Left Shoulder", "Right Shoulder", "Pause" };
     static const int exp_def[MP5_CUSTOM_BIND_COUNT] = { VS_CROSS, VS_CIRCLE, VS_SQUARE, VS_TRIANGLE, VS_SELECT, VS_L, VS_R, VS_START };

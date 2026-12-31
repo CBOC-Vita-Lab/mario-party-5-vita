@@ -367,11 +367,12 @@ void mp5_prompts_patch_inst_help(ANIMDATA* anim)
     int z;
     if (MP5_TEST_ENV("MP5_NO_VITA_GLYPHS") || !anim || anim->bmpNum < 1) return;
     bmp = &anim->bmp[0];
-    if (bmp->sizeX != 178 || bmp->sizeY != 100 || !bmp->data) return;
+    if (bmp->sizeX != 178 || (bmp->sizeY != 100 && bmp->sizeY != 122) || !bmp->data) return;
     d = (unsigned char*) bmp->data;
+    const int dy = bmp->sizeY - 100;
     z = mp5_layout_source(mp5s_get(MP5S_LAYOUT), mp5s_get(MP5S_REAR), GCB_Z);
-    help_paint(d, 178, 38, 60, 27, 21, z == VS_REAR ? help_REAR : help_SELECT, 31, 62, 38, 16);
-    help_paint(d, 178, 116, 27, 24, 22, help_START, 113, 30, 28, 16);
+    help_paint(d, 178, 38, 60 + dy, 27, 21, z == VS_REAR ? help_REAR : help_SELECT, 31, 62 + dy, 38, 16);
+    help_paint(d, 178, 116, 27 + dy, 24, 22, help_START, 113, 30 + dy, 28, 16);
     if (MP5_TEST_ENV("MP5_PROMPT_LOG")) fprintf(stderr, "[prompts] help bubble: Z -> %s, START -> Start\n", z == VS_REAR ? "Rear Touch" : "Select");
 }
 

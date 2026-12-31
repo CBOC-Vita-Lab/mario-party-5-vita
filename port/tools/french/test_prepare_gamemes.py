@@ -17,7 +17,7 @@ class GameMessagesTests(unittest.TestCase):
             (p / "eu").write_bytes(merge_archive.pack_archive(eu))
             prepare_gamemes.build(p / "us", p / "eu", p / "out")
             expected = us[:]
-            expected[5], expected[11] = eu[7], eu[15]
+            expected[5], expected[11], expected[14] = eu[7], eu[15], eu[18]
             self.assertEqual(merge_archive.unpack_archive(p / "out"), expected)
 
 

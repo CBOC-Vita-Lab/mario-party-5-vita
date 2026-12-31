@@ -118,7 +118,11 @@ static NAMEKEYBOARD keyboardNumSpc[] = {
     { 0, 0, 0 },
 };
 
-static NAMEKEYBOARD *keyboardTbl[3*2] = {
+#ifdef __vita__
+#include "game/french_keyboard.inc"
+#endif
+
+static NAMEKEYBOARD *keyboardTbl[3*2+1] = {
     keyboardMain,
     (NAMEKEYBOARD *)FILESEL_ANM_keyboardMain,
     keyboardNumSpc,
@@ -142,6 +146,16 @@ void NameEnterInit(void)
     HUSPRID sprId;
     ANIMDATA *animP;
     
+#ifdef __vita__
+    if(GWLanguageGet() == HUWIN_LANG_FRANCE) {
+        InitFrenchKeyboards();
+        keyboardTbl[0] = frenchMain;
+        keyboardTbl[2] = frenchAccents;
+        keyboardTbl[3] = (NAMEKEYBOARD *)DATANUM(DATA_filesel, 45);
+        keyboardTbl[4] = frenchSymbols;
+        keyboardTbl[5] = (NAMEKEYBOARD *)FILESEL_ANM_keyboardNumSpc;
+    }
+#endif
     nameGrpId = grpId = HuSprGrpCreate(5);
     animP = HuSprAnimDataRead(FILESEL_ANM_ring);
     sprId = HuSprCreate(animP, 45, 0);

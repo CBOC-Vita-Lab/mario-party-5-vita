@@ -302,8 +302,7 @@ static void build(Msg* m)
         m_color(m, 8);
         m_nl(m);
         if (hl < 2) { m_byte(m, 16); m_nl(m); }
-        m_byte(m, 16);   /* one spacer line so two help lines still fit the window */
-        m_nl(m);
+        if (n <= MP5S_ROWS_MAX) { m_byte(m, 16); m_nl(m); }
     }
     m_icon(m, 1); m_icon(m, 14); m_icon(m, 15); m_text(m, mp5_str(MP5_STR_SET_CHANGE));
     m_icon(m, 4); m_text(m, mp5_str(MP5_STR_SET_BACK));

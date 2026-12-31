@@ -6,6 +6,7 @@
 #include "game/window.h"
 #include "game/process.h"
 #include "game/data.h"
+#include "game/gamework.h"
 #include "string.h"
 
 typedef struct NameKeyboard_s {
@@ -121,7 +122,11 @@ static NAMEKEYBOARD keyboardNumSpc[] = {
     { 0, 0, 0 },
 };
 
-static NAMEKEYBOARD *keyboardTbl[3 * 2] = {
+#ifdef __vita__
+#include "game/french_keyboard.inc"
+#endif
+
+static NAMEKEYBOARD *keyboardTbl[3 * 2 + 1] = {
     keyboardMain,
     (NAMEKEYBOARD *)0xBE0019,
     keyboardNumSpc,
@@ -147,6 +152,16 @@ void NameEnterInit(void)
     HUSPRID sprId;
     ANIMDATA *animP;
 
+#ifdef __vita__
+    if(GWLanguageGet() == HUWIN_LANG_FRANCE) {
+        InitFrenchKeyboards();
+        keyboardTbl[0] = frenchMain;
+        keyboardTbl[2] = frenchAccents;
+        keyboardTbl[3] = (NAMEKEYBOARD *)DATANUM(DATA_sdroom, 74);
+        keyboardTbl[4] = frenchSymbols;
+        keyboardTbl[5] = (NAMEKEYBOARD *)0xBE001A;
+    }
+#endif
     nameGrpId = grpId = HuSprGrpCreate(5);
     animP = HuSprAnimDataRead(0xBE001B);
     sprId = HuSprCreate(animP, 45, 0);

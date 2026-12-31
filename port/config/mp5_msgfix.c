@@ -109,6 +109,7 @@ static int encode(const char* s, unsigned char* out, int outmax, int nl)
     for (; *s && n < outmax - 1; s++) {
         const unsigned char c = (unsigned char) *s;
         const int e = enc_char(*s);
+        if (c == 0xC3 && (unsigned char)s[1] == 0xA7) { out[n++] = 212; ++s; continue; }
         if (c >= 0x80 && c < 0xC0) continue;   /* the rest of a UTF-8 character: its first byte wrote the '?' */
         if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || e != c || (nl && c == '\n')) out[n++] = (unsigned char) e;
         else out[n++] = (unsigned char) enc_char('?');

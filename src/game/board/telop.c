@@ -586,6 +586,11 @@ void MBTelopLast5Create(void)
             prio = 1400;
         }
         telopLast5File = fileTbl[i];
+#ifdef __vita__
+        if(work->lastTurn && i == 0 && GWLanguageGet() == HUWIN_LANG_FRANCE) {
+            telopLast5File = BOARD_ANM_telopLastFrenchSingular;
+        }
+#endif
         if(work->lastTurn && i == 2) {
             telopLast5File = BOARD_ANM_telopTurn;
         }
