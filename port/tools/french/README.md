@@ -26,4 +26,8 @@ counterpart, and fails without producing output if a mapping is uncertain.
 capsule archives, checking the reordered and split regional layouts. Board,
 result, and other graphics still need integration.
 
+`prepare_gamemes.py USA_GAMEMES EU_GAMEMES OUTPUT` adds the French practice
+and record graphics in the slots used by the USA runtime. Other regional
+graphics in this archive still need review.
+
 Run structural tests with `python -m unittest discover -s port/tools/french`.
