@@ -27,7 +27,7 @@ def main(argv):
     for r in roots:
         files = [r] if os.path.isfile(r) else [os.path.join(d, f) for d, _, fs in os.walk(r) for f in fs if f.endswith(EXT)]
         for p in sorted(files):
-            if "/tests/" in p or p.endswith("_test.c"):
+            if "/tests/" in p.replace(os.sep, "/") or p.endswith("_test.c"):
                 continue
             for n, l in scan_file(p):
                 bad += 1
