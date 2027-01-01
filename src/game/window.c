@@ -283,6 +283,12 @@ void HuWinInit(s32 _messDataNo)
     LanguageNo = GWLanguageGet();
     messDataNo = _messDataNo;
     fontWidthP = (LanguageNo == HUWIN_LANG_JAPAN) ? charWJTbl : charWETbl;
+#ifdef __vita__
+    if(LanguageNo == HUWIN_LANG_FRANCE) {
+        extern unsigned char *mp5_lang_font_widths(void);
+        fontWidthP = mp5_lang_font_widths();
+    }
+#endif
     HuWinMesRead();
     for(i=0; i<HUWIN_MAX; i++) {
         winData[i].grpId = HUSPR_GRP_NONE;
@@ -541,7 +547,7 @@ char *HuWinMesPtrGet(u32 messNum)
     {
         // Vita wording instead of GameCube wording (Memory Card, Controller Socket, Rumble Feature ...)
         char *mes = newMessDataF ? HuWinMesDataPtrGet(messDataPtr, messNum) : MessData_MesPtrGet(messDataPtr, messNum);
-        if(mes && LanguageNo != HUWIN_LANG_JAPAN) {
+        if(mes && LanguageNo == HUWIN_LANG_ENGLISH) {
             const unsigned char *fixed = mp5_msgfix((const unsigned char *)mes, messNum);
             if(fixed) {
                 mes = (char *)fixed;

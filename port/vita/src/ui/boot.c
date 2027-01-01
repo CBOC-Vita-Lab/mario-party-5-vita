@@ -608,6 +608,7 @@ const char* bootui_err_title(int err)
         case BUI_ERR_SAVE_READ: return mp5_str(MP5_STR_ERR_SAVE_READ_T);
         case BUI_ERR_SAVE_DAMAGED: return mp5_str(MP5_STR_ERR_SAVE_DAMAGED_T);
         case BUI_ERR_FOLDER: return mp5_str(MP5_STR_ERR_FOLDER_T);
+        case BUI_ERR_LANGUAGE: return mp5_str(MP5_STR_ERR_LANGUAGE_T);
         case BUI_ERR_NO_AUDIO: return mp5_str(MP5_STR_ERR_NO_AUDIO_T);
         case BUI_ERR_NO_COMPILER: return mp5_str(MP5_STR_ERR_NO_COMPILER_T);
         case BUI_ERR_OUT_OF_MEMORY: return mp5_str(MP5_STR_ERR_OOM_T);
@@ -651,6 +652,9 @@ const char* bootui_err_body(int err)
         case BUI_ERR_NO_AUDIO:
             snprintf(buf, sizeof buf, mp5_str(MP5_STR_ERR_NO_AUDIO_B), dev);
             break;
+        case BUI_ERR_LANGUAGE:
+            snprintf(buf, sizeof buf, "%s", mp5_str(MP5_STR_ERR_LANGUAGE_B));
+            break;
         case BUI_ERR_NO_COMPILER:
             snprintf(buf, sizeof buf, mp5_str(MP5_STR_ERR_NO_COMPILER_B), dev);
             break;
@@ -693,6 +697,7 @@ static const char* continue_label(int err)
         case BUI_ERR_FOLDER: return mp5_str(MP5_STR_BTN_TRY_ANYWAY);
         case BUI_ERR_SAVE_READ: return mp5_str(MP5_STR_BTN_TRY_AGAIN);
         case BUI_ERR_NO_COMPILER: return mp5_str(MP5_STR_BTN_CONTINUE);
+        case BUI_ERR_LANGUAGE: return mp5_str(MP5_STR_BTN_CONTINUE_ENGLISH);
         case BUI_ERR_SAFE_START: return "Start";
         case BUI_ERR_DISC_READ: return "Try again";
         case BUI_ERR_STUCK: return "Keep waiting";

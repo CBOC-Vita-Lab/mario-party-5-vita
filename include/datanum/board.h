@@ -119,6 +119,7 @@ enum {
     BOARD_ANM_telopMinikoopaG = DATANUM(DATA_board, 112),
     BOARD_ANM_telopMinikoopaB = DATANUM(DATA_board, 113),
     BOARD_ANM_telopLast = DATANUM(DATA_board, 114),
+    BOARD_ANM_telopLastFrenchSingular = DATANUM(DATA_board, 152),
     BOARD_ANM_telopTurn = DATANUM(DATA_board, 115),
     BOARD_ANM_telopTurnMulti = DATANUM(DATA_board, 116),
     BOARD_ANM_telopTurnNum = DATANUM(DATA_board, 117),

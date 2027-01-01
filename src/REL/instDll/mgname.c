@@ -203,6 +203,19 @@ static unsigned int FontFileTbl[198] = {
     INST_ANM_number_0,
 };
 
+#ifdef __vita__
+static unsigned int FrenchNameGlyph(unsigned char c)
+{
+    /* The appended PAL font uses the same glyph order as the window font. */
+    if(c >= 145 && c <= 159) return DATANUM(DATA_inst, 94 + c - 145);
+    if(c >= 209 && c <= 230) return DATANUM(DATA_inst, 109 + c - 209);
+    if(c == 170) return DATANUM(DATA_inst, 112); /* cedilla */
+    if(c == 130) return DATANUM(DATA_inst, 134); /* comma */
+    if(c == 133) return DATANUM(DATA_inst, 135); /* period */
+    return c < sizeof(FontFileTbl)/sizeof(FontFileTbl[0]) ? FontFileTbl[c] : INST_ANM_punct_hatena;
+}
+#endif
+
 HUSPRGRPID MgNameCreate(u32 nameMes)
 {
     char *mesP; //r31
@@ -218,15 +231,25 @@ HUSPRGRPID MgNameCreate(u32 nameMes)
     HUSPRGRP *grpP; //r21
     HUSPRID sprId; //r20
     
+#ifdef __vita__
+    const BOOL french = GWLanguageGet() == HUWIN_LANG_FRANCE;
+#else
+    const BOOL french = FALSE;
+#endif
     fileTbl = FontFileTbl;
     animP = HuMemDirectMalloc(HEAP_HEAP, sizeof(ANIMDATA *)*NAME_SPR_MAX);
     posX = HuMemDirectMalloc(HEAP_HEAP, sizeof(s16)*NAME_SPR_MAX);
     posY = HuMemDirectMalloc(HEAP_HEAP, sizeof(s16)*NAME_SPR_MAX);
     mesP = HuWinMesPtrGet(nameMes);
-    for(width=0, charNum=0; *mesP; mesP++) {
+    for(width=0, charNum=0; *mesP && charNum < NAME_SPR_MAX; mesP++) {
         if(*mesP == 0x20 || *mesP == 0x10) {
             width += 12;
         } else if(*mesP >= 0x30 && *mesP != 0x80 && *mesP != 0x81) {
+#ifdef __vita__
+            if(french) {
+                file = FrenchNameGlyph(*mesP);
+            } else
+#endif
             if(mesP[1] == 0x80) {
                 if(*mesP >= 0x96 && *mesP <= 0xA4) {
                     file = fileTbl[*mesP+0x6A];
@@ -248,7 +271,7 @@ HUSPRGRPID MgNameCreate(u32 nameMes)
             }
             animP[charNum] = HuSprAnimDataRead(file);
             posX[charNum] = width;
-            if(*mesP >= 0x61 && *mesP <= 0x7A) {
+            if((*mesP >= 0x61 && *mesP <= 0x7A) || (french && *mesP >= 209 && *mesP <= 230)) {
                 posY[charNum] = 2;
                 width += 18;
             } else if(*mesP == 0x3D) {
@@ -257,7 +280,7 @@ HUSPRGRPID MgNameCreate(u32 nameMes)
             } else if(*mesP == 0xC2 || *mesP == 0xC3) {
                 posY[charNum] = 0;
                 width += 18;
-            } else if(*mesP == 0x5C) {
+            } else if(*mesP == 0x5C || (french && (*mesP == 130 || *mesP == 133))) {
                 posY[charNum] = 0;
                 width += 8;
             } else if(*mesP >= 0x87 && *mesP <= 0x8F) {

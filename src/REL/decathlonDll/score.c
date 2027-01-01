@@ -221,6 +221,18 @@ void DecaScoreStart(void)
 static void ScoreWinUpdate(int winId, int value, s8 *textBuf1, s8 *textBuf2, BOOL padF)
 {
     int mgNo = DecaMgNoGet();
+#ifdef TARGET_PC
+    /* The USA game stores these displayed distances in yards or feet.  The
+     * European French messages label them in metres.  Convert the local copy
+     * used for display only; game scoring and saved records stay unchanged. */
+    if(GWLanguageGet() == HUWIN_LANG_FRANCE && value > 0) {
+        if(decaMgTbl[mgNo].scoreType == DECA_SCORE_DIST || decaMgTbl[mgNo].scoreType == DECA_SCORE_DIST_FRAC) {
+            value = (int)(((long long)value * 9144 + 5000) / 10000);
+        } else if(decaMgTbl[mgNo].scoreType == DECA_SCORE_DIST_FOOT) {
+            value = (int)(((long long)value * 3048 + 5000) / 10000);
+        }
+    }
+#endif
     switch(decaMgTbl[mgNo].scoreType) {
         case DECA_SCORE_TIME:
             if(value == 0) {

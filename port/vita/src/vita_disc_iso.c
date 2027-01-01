@@ -16,6 +16,7 @@
 #include "host.h"
 extern int host_card_session_active(void);
 #include "vita_log.h"
+#include "vita_lang.h"
 #include "vita_options.h"
 #include "vita_paths.h"
 #include "vita_disc_iso.h"
@@ -383,7 +384,7 @@ static int iso_lookup(const char* path)
 /* ---- the DVD entry points ----------------------------------------------------------------------------------------------------- */
 extern s32 __real_DVDConvertPathToEntrynum(char* path);
 extern BOOL __real_DVDFastOpen(s32 entry, DVDFileInfo* fi);
-extern BOOL __real_DVDOpen(char* path, DVDFileInfo* fi);
+extern s32 host_dvd_register_file(const char *full);
 extern s32 __real_DVDReadPrio(DVDFileInfo* fi, void* addr, s32 len, s32 off, s32 prio);
 extern BOOL __real_DVDReadAsyncPrio(DVDFileInfo* fi, void* addr, s32 len, s32 off, DVDCallback cb, s32 prio);
 extern s32 __real_DVDGetDriveStatus(void);
@@ -401,6 +402,13 @@ void __wrap_DVDInit(void)
 s32 __wrap_DVDConvertPathToEntrynum(char* path)
 {
     int e;
+    const char *asset = mp5_lang_asset(path);
+    if (asset) {
+        e = host_dvd_register_file(asset);
+        if (e >= 0) return e + MP5_FRENCH_ENTRY;
+        melee_vita_log_err("[language=fr] DVDConvertPathToEntrynum: %s (%s)", path, asset);
+        return -1;
+    }
     if (!s_active) return __real_DVDConvertPathToEntrynum(path);
     e = iso_lookup(path);
     if (e < 0) host_log("DVDConvertPathToEntrynum: '%s' not found", path);
@@ -409,6 +417,14 @@ s32 __wrap_DVDConvertPathToEntrynum(char* path)
 
 BOOL __wrap_DVDFastOpen(s32 entry, DVDFileInfo* fi)
 {
+    if (entry >= (s32)MP5_FRENCH_ENTRY) {
+        if (!__real_DVDFastOpen(entry - MP5_FRENCH_ENTRY, fi)) {
+            melee_vita_log_err("[language=fr] DVDFastOpen: failed to open sidecar entry %d", entry - MP5_FRENCH_ENTRY);
+            return FALSE;
+        }
+        fi->startAddr += MP5_FRENCH_ENTRY;
+        return TRUE;
+    }
     if (!s_active) return __real_DVDFastOpen(entry, fi);
     if (entry < 1 || (uint32_t) entry >= s_nent || ent_is_dir((uint32_t) entry)) return FALSE;
     memset(fi, 0, sizeof *fi);
@@ -421,7 +437,6 @@ BOOL __wrap_DVDFastOpen(s32 entry, DVDFileInfo* fi)
 BOOL __wrap_DVDOpen(char* path, DVDFileInfo* fi)
 {
     s32 e;
-    if (!s_active) return __real_DVDOpen(path, fi);
     e = __wrap_DVDConvertPathToEntrynum(path);
     return e < 0 ? FALSE : __wrap_DVDFastOpen(e, fi);
 }
@@ -433,7 +448,7 @@ static int cache_load(void* ctx, uint32_t entry, void* out, uint32_t len) { (voi
 int mp5_disc_iso_preload(const char* path)
 {
     int e;
-    if (!s_active || !mp5_disc_cache_enabled()) return -1;
+    if (!s_active || !mp5_disc_cache_enabled() || mp5_lang_asset(path)) return -1;
     e = iso_lookup(path);
     if (e < 0 || ent_is_dir((uint32_t) e)) return -1;
     return mp5_disc_cache_pin((uint32_t) e, ent_b((uint32_t) e), cache_load, NULL);
@@ -487,7 +502,7 @@ static int iso_read(DVDFileInfo* fi, void* addr, s32 len, s32 off)
 
 s32 __wrap_DVDReadPrio(DVDFileInfo* fi, void* addr, s32 len, s32 off, s32 prio)
 {
-    if (!s_active) return __real_DVDReadPrio(fi, addr, len, off, prio);
+    if (!s_active || (fi && (fi->startAddr & MP5_FRENCH_ENTRY))) return __real_DVDReadPrio(fi, addr, len, off, prio);
     return iso_read(fi, addr, len, off) < 0 ? -1 : len;
 }
 
@@ -554,7 +569,7 @@ BOOL __wrap_DVDReadAsyncPrio(DVDFileInfo* fi, void* addr, s32 len, s32 off, DVDC
 {
     Pending* p;
     uint64_t doff = 0;
-    if (!s_active) return __real_DVDReadAsyncPrio(fi, addr, len, off, cb, prio);
+    if (!s_active || (fi && (fi->startAddr & MP5_FRENCH_ENTRY))) return __real_DVDReadAsyncPrio(fi, addr, len, off, cb, prio);
     pend_mtx_lock();
     if (s_pt - s_ph >= MAXP) {
         pend_mtx_unlock();
@@ -597,7 +612,7 @@ extern int host_dvd_deliver_mode(void) __attribute__((weak));
 
 void __wrap_host_dvd_deliver(void)
 {
-    __real_host_dvd_deliver();             /* (the folder reader's own queue: empty in ISO mode) */
+    __real_host_dvd_deliver();
     if (!s_active) return;
     const int mode = host_dvd_deliver_mode ? host_dvd_deliver_mode() : 1;   /* dvd_host.c: 0 = audio thread, 2 = network party (wait) */
     if (!mode) return;
@@ -675,12 +690,16 @@ s32 __wrap_DVDCancel(DVDCommandBlock* b)
     if (!s_active) return __real_DVDCancel(b);
     pend_mtx_lock();
     if (b) __atomic_store_n(&b->state, DVD_STATE_CANCELED, __ATOMIC_RELEASE);
-    if (s_dw && b) {
+    if (b) {
         unsigned target = s_pt;
         for (unsigned i = s_ph; i != s_pt; ++i) {
             if (s_pend[i % MAXP].fi && &s_pend[i % MAXP].fi->cb == b) { target = i; break; }
         }
-        if (target != s_pt) {
+        if (target == s_pt) {
+            pend_mtx_unlock();
+            return __real_DVDCancel(b);
+        }
+        if (s_dw) {
             for (unsigned i = s_ph; i != target + 1u; ++i) {
                 Pending* q = &s_pend[i % MAXP];
                 if (q->threaded && !mp5_dw_done(&q->rq)) (void) mp5_dw_wait(s_dw, &q->rq);

@@ -9,5 +9,8 @@
 *.sh   text eol=lf
 *.sha1 text eol=lf
 
+# The release gate verifies the packaged LiveArea template byte for byte.
+port/vita/livearea/sce_sys/livearea/contents/template.xml text eol=lf
+
 # decomp-toolkit writes files with LF
 config/**/*.txt  text eol=lf

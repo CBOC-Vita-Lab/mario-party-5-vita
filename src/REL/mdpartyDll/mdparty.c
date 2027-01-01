@@ -2414,7 +2414,8 @@ void MdPartyFlowTurnSel(void)
                 }
             }
 #endif
-            Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_CAP_TURN], sys->selTurn);
+            // Each turn count is stored in its own one-frame animation bank.
+            Hu3DAnimBankSet(model->animId[MDMODEL_ANIM_CAP_TURN], sys->selTurn);
             sys->subMode = 1;
             break;
         
@@ -4717,7 +4718,7 @@ BOOL MdPartyProcCapTurn(int param)
             Hu3DModelDispOn(model->mdlId[MDMODEL_CAP_TURN]);
         } else if(param != 1) {
             if(param == 2) {
-                Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_CAP_TURN], sys->selTurn);
+                Hu3DAnimBankSet(model->animId[MDMODEL_ANIM_CAP_TURN], sys->selTurn);
             } else if(param == 3) {
                 MdPartyAudExec(MDPARTY_AUD_SE_MENU_MOVE);
             } else if(param == 4) {

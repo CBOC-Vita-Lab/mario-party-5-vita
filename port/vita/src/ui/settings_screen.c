@@ -85,25 +85,47 @@ static void stroke(uint32_t* px, float x0, float y0, float x1, float y1, float w
     int n = (int) (fmaxf(fabsf(x1 - x0), fabsf(y1 - y0)) * 2) + 1, i;
     for (i = 0; i <= n; i++) disc(px, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, w / 2, c, a);
 }
-static int tw(const char* s) { return (int) strlen(s) * kBootFontW; }
+static int tw(const char* s)
+{
+    int n = 0;
+    for (; *s; ++s) if (((unsigned char)*s & 0xc0) != 0x80) ++n;
+    return n * kBootFontW;
+}
+
+static int settings_glyph(const char** text)
+{
+    const unsigned char* p = (const unsigned char*)*text;
+    if (p[0] == 0xc3 && p[1] == 0xa7) { *text += 2; return 0xe7; }
+    ++*text;
+    return p[0];
+}
+
+static uint16_t settings_glyph_row(int ch, int row)
+{
+    if (ch == 0xe7) {
+        if (row == 19) return 0x080;
+        if (row == 20) return 0x0c0;
+        if (row == 21) return 0x180;
+        ch = 'c';
+    }
+    return ch >= 32 && ch <= 126 ? kBootFont[ch - 32][row] : 0;
+}
 static void text(uint32_t* px, int x, int y, const char* s, uint32_t c, int a)
 {
-    for (; *s; s++, x += kBootFontW) {
-        int ch = (unsigned char) *s, r, b;
-        if (ch < 32 || ch > 126) continue;
+    for (; *s; x += kBootFontW) {
+        int ch = settings_glyph(&s), r, b;
         for (r = 0; r < kBootFontH; r++) {
-            uint16_t bits = kBootFont[ch - 32][r];
+            uint16_t bits = settings_glyph_row(ch, r);
             for (b = 0; b < kBootFontW; b++) if (bits & (0x800 >> b)) put(px, x + b, y + r, c, a);
         }
     }
 }
 static void text_big(uint32_t* px, int x, int y, const char* s, uint32_t c, int a)   /* 2x nearest */
 {
-    for (; *s; s++, x += kBootFontW * 2) {
-        int ch = (unsigned char) *s, r, b;
-        if (ch < 32 || ch > 126) continue;
+    for (; *s; x += kBootFontW * 2) {
+        int ch = settings_glyph(&s), r, b;
         for (r = 0; r < kBootFontH; r++) {
-            uint16_t bits = kBootFont[ch - 32][r];
+            uint16_t bits = settings_glyph_row(ch, r);
             for (b = 0; b < kBootFontW; b++) if (bits & (0x800 >> b)) rect(px, x + b * 2, y + r * 2, x + b * 2 + 2, y + r * 2 + 2, c, a);
         }
     }
@@ -281,11 +303,12 @@ static void draw_base(uint32_t* px, const Mp5SettingsScreen* s)
     /* rows */
     rrect(px, 50, ROWS_Y - 6, W - 50, ROWS_Y + MP5S_ROWS_MAX * ROW_H + 12, 18, RGB(8, 12, 26), 115);
     rrect(px, 50, ROWS_Y - 6, W - 50, ROWS_Y + MP5S_ROWS_MAX * ROW_H + 12, 18, RGB(255, 255, 255), 16);
+    const int row_height = n > MP5S_ROWS_MAX ? MP5S_ROWS_MAX * ROW_H / n : ROW_H;
     for (i = 0; i < n; i++) {
-        int y = ROWS_Y + i * ROW_H, sel = i == s->sel;
+        int y = ROWS_Y + i * row_height, sel = i == s->sel;
         if (sel) {
-            rrect(px, 58, y, W - 58, y + ROW_H - 6, 14, RGB(70, 140, 255), 150);
-            rrect(px, 58, y, W - 58, y + (ROW_H - 6) / 2, 14, RGB(255, 255, 255), 28);
+            rrect(px, 58, y, W - 58, y + row_height - 6, 14, RGB(70, 140, 255), 150);
+            rrect(px, 58, y, W - 58, y + (row_height - 6) / 2, 14, RGB(255, 255, 255), 28);
         }
         if (ids[i] < 0) {
             text(px, 84, y + 15, "Reset to Defaults", RGB(255, 255, 255), sel ? 255 : 200);

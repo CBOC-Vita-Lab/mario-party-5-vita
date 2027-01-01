@@ -50,6 +50,7 @@ typedef enum {
     MP5S_COMTURN,      /* Computer Turns: Normal, Fast (two steps in each refresh while a computer player has its turn on the board; runtime/play_options.c) */
     MP5S_SETUP,        /* Party Setup: Standard, Last Used (the party menu starts from the choices of the last party) */
     MP5S_SHAKE,        /* Screen Shake: On, Off */
+    MP5S_LANGUAGE,     /* Language: English, French (next start) */
     MP5S_COUNT
 } mp5s_id;
 
