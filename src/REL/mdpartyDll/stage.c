@@ -6,6 +6,7 @@
 #include "port/widescreen.h"
 #endif
 #include "datanum/mdparty.h"
+#include "game/gamework.h"
 
 static void CapChr0MatHook(HU3DDRAWOBJ *drawObj, HSFMATERIAL *material);
 static void CapChr1MatHook(HU3DDRAWOBJ *drawObj, HSFMATERIAL *material);
@@ -776,7 +777,13 @@ void MdModelAnimInit(void)
     int i; //r30
     
     for(i=0; i<MDMODEL_ANIM_MAX; i++) {
-        HU3DANIMID animId = Hu3DAnimCreate(sprite->animP[ModelSprAnimTbl[i]], model->mdlId[ModelAnimModelTbl[i]], ModelAnimBmpNameTbl[i]);
+        const char *bmpName = ModelAnimBmpNameTbl[i];
+#ifdef __vita__
+        if(i == MDMODEL_ANIM_CAP_TURN && GWLanguageGet() == HUWIN_LANG_FRANCE) {
+            bmpName = "IA8_number";
+        }
+#endif
+        HU3DANIMID animId = Hu3DAnimCreate(sprite->animP[ModelSprAnimTbl[i]], model->mdlId[ModelAnimModelTbl[i]], bmpName);
         model->animId[i] = animId;
         Hu3DAnimSpeedSet(animId, 1);
         Hu3DAnimAttrSet(animId, HU3D_ANIM_ATTR_ANIMON);
@@ -786,7 +793,7 @@ void MdModelAnimInit(void)
     Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_FINGER_2P], 0);
     Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_FINGER_3P], 0);
     Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_FINGER_4P], 0);
-    Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_CAP_TURN], 0);
+    Hu3DAnimBankSet(model->animId[MDMODEL_ANIM_CAP_TURN], 0);
     Hu3DAnmNoSet(model->animId[MDMODEL_ANIM_CAP_BONUS], 0);
 }
 
